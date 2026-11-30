@@ -5,6 +5,11 @@ y calcula el orden de paradas más corto. No depende de la nave ni del motor cu�
 es la que menos combustible gasta con cualquier configuración. Cubre Stanton, Pyro y Nyx, incluidos los
 saltos entre sistemas.
 
+## Descargas
+
+Los programas listos para usar (Windows .exe, Android .apk y la web en un solo .html) están en
+**[Releases](https://github.com/hsarri11/ruta-de-carga/releases/latest)**, no en el código.
+
 ## Para empezar a trabajar en el proyecto
 
 Necesitas [Node.js](https://nodejs.org) 22 o superior. Luego, en la carpeta del proyecto:
