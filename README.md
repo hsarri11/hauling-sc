@@ -25,7 +25,7 @@ Windows avisará con «Windows protegió su PC» porque los .exe no están firma
 Necesitas [Node.js](https://nodejs.org) 22 o superior y acceso a este repo privado. Para descargar el código:
 
 ```powershell
-git clone https://github.com/hsarri11/hauling-sc-privated.git
+git clone https://github.com/hsarri11/hauling-sc-private.git
 ```
 
 Luego, en la carpeta del proyecto:
