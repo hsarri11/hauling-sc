@@ -22,7 +22,13 @@ Windows avisará con «Windows protegió su PC» porque los .exe no están firma
 
 ## Para empezar a trabajar en el proyecto
 
-Necesitas [Node.js](https://nodejs.org) 22 o superior. Luego, en la carpeta del proyecto:
+Necesitas [Node.js](https://nodejs.org) 22 o superior y acceso a este repo privado. Para descargar el código:
+
+```powershell
+git clone https://github.com/hsarri11/hauling-sc-privated.git
+```
+
+Luego, en la carpeta del proyecto:
 
 ```powershell
 npm install          # descarga las dependencias (Electron y Capacitor, ~300 MB)
