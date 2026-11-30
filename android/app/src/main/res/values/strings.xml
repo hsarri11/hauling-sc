@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ruta de Carga</string>
+    <string name="title_activity_main">Ruta de Carga</string>
+    <string name="package_name">com.rutadecarga.app</string>
+    <string name="custom_url_scheme">com.rutadecarga.app</string>
+</resources>

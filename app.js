@@ -1,0 +1,377 @@
+(function () {
+  const D = globalThis.SC_DATA, R = globalThis.SCRoute;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const KEY = 'ruta-de-carga-v1';
+
+  // ---------- Etiquetas y búsqueda ----------
+  const where = (l) => {
+    if (l.b === undefined) return l.s;
+    const b = D.bodies[l.b];
+    return `${b.n}${b.of ? ' (' + b.of + ')' : ''} · ${l.s}`;
+  };
+  const labels = D.locations.map((l) => `${l.n} — ${where(l)}`);
+  const byLabel = new Map(labels.map((t, i) => [t.toLowerCase(), i]));
+  function findLoc(text) {
+    const t = text.trim().toLowerCase();
+    if (!t) return null;
+    if (byLabel.has(t)) return byLabel.get(t);
+    const exact = D.locations.map((l, i) => [l.n.toLowerCase(), i]).filter(([n]) => n === t);
+    if (exact.length) return (exact.find(([, i]) => D.locations[i].s === 'Stanton') || exact[0])[1];
+    const part = labels.map((x, i) => [x.toLowerCase(), i]).filter(([x]) => x.includes(t));
+    return part.length === 1 ? part[0][1] : -1;
+  }
+  // Búsqueda tolerante: sin tildes, palabras en cualquier orden, prioriza coincidencias al inicio del nombre.
+  const CAT = { estacion: 'Estación', lagrange: 'Estación Lagrange', ciudad: 'Ciudad', puesto: 'Puesto', gateway: 'Gateway' };
+  const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const hay = D.locations.map((l, i) => norm(`${labels[i]} ${CAT[l.c]}`));
+  const nameN = D.locations.map((l) => norm(l.n));
+  function search(text, limit = 40) {
+    const words = norm(text).split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const res = [];
+    for (let i = 0; i < hay.length; i++) {
+      if (!words.every((w) => hay[i].includes(w))) continue;
+      const n = nameN[i], w = words[0];
+      const score = n.startsWith(w) ? 0 : n.split(/[\s-]+/).some((p) => p.startsWith(w)) ? 1 : n.includes(w) ? 2 : 3;
+      res.push([score, i]);
+    }
+    res.sort((a, b) => a[0] - b[0] || D.locations[a[1]].n.localeCompare(D.locations[b[1]].n));
+    return res.slice(0, limit).map((r) => r[1]);
+  }
+
+  // ---------- Formato ----------
+  const fmtDist = (km) => (km >= 1e6 ? (km / 1e6).toFixed(2) + ' Gm' : km >= 1e3 ? (km / 1e3).toFixed(1) + ' Mm' : Math.round(km) + ' km');
+  const name = (i) => D.locations[i].n;
+
+  // ---------- Estado ----------
+  const state = { start: null, end: null, stops: [], done: new Set() };
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        start: state.start === null ? null : labels[state.start],
+        end: state.end === null ? null : labels[state.end],
+        stops: state.stops.map((i) => labels[i]),
+        done: [...state.done].map((i) => labels[i]),
+      }));
+    } catch (e) { /* sin almacenamiento: no pasa nada */ }
+  }
+  function load() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+    const pick = (v) => { const i = v ? findLoc(v) : null; return i === null || i < 0 ? null : i; };
+    if (!s) return; // primera vez: planificador vacío
+    state.start = pick(s.start);
+    state.end = pick(s.end);
+    state.stops = (s.stops || []).map(pick).filter((i) => i !== null);
+    state.done = new Set((s.done || []).map(pick).filter((i) => i !== null && state.stops.includes(i)));
+  }
+
+  // ---------- Formulario ----------
+  function fillLists() {
+    $('src').innerHTML = `Datos del juego: ${esc(D.source)}<br>${D.locations.length} ubicaciones · ${esc(D.generated)}`;
+  }
+  function showErr(id, msg) { const el = $(id); el.hidden = !msg; el.textContent = msg || ''; }
+
+  // Desplegable de sugerencias propio: el <datalist> nativo funciona mal en móviles y en la app Android.
+  function combo(input, onPick) {
+    const list = document.createElement('ul');
+    list.className = 'menu';
+    list.id = input.id + '-menu';
+    list.setAttribute('role', 'listbox');
+    list.hidden = true;
+    input.after(list);
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-controls', list.id);
+    input.setAttribute('aria-expanded', 'false');
+    let items = [], active = -1;
+    const close = () => {
+      list.hidden = true; active = -1;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    };
+    const setActive = (n) => {
+      active = n;
+      [...list.children].forEach((li, k) => li.setAttribute('aria-selected', String(k === n)));
+      if (n >= 0) { input.setAttribute('aria-activedescendant', list.children[n].id); list.children[n].scrollIntoView({ block: 'nearest' }); }
+    };
+    const open = () => {
+      if (!input.value.trim()) { close(); return; }
+      items = search(input.value);
+      list.innerHTML = items.length
+        ? items.map((i, k) => `<li role="option" id="${list.id}-${k}" data-i="${i}" aria-selected="false"><b>${esc(name(i))}</b><small>${esc(where(D.locations[i]))} · ${CAT[D.locations[i].c]}</small></li>`).join('')
+        : '<li class="none" aria-disabled="true">Sin resultados. Prueba con otra palabra del nombre.</li>';
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      setActive(items.length ? 0 : -1);
+    };
+    const pick = (i) => { close(); onPick(i); };
+    input.addEventListener('input', open);
+    input.addEventListener('focus', () => { if (!byLabel.has(input.value.trim().toLowerCase())) open(); });
+    input.addEventListener('blur', () => setTimeout(close, 150));
+    input.addEventListener('keydown', (e) => {
+      if (list.hidden) { if (e.key === 'ArrowDown') { open(); e.preventDefault(); } return; }
+      if (e.key === 'ArrowDown') { setActive(Math.min(items.length - 1, active + 1)); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { setActive(Math.max(0, active - 1)); e.preventDefault(); }
+      else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); pick(items[active]); }
+      else if (e.key === 'Escape') close();
+    });
+    list.addEventListener('pointerdown', (e) => e.preventDefault()); // el campo no pierde el foco al tocar
+    list.addEventListener('click', (e) => { const li = e.target.closest('[data-i]'); if (li) pick(+li.dataset.i); });
+  }
+
+  function bindLoc(inputId, key) {
+    const input = $(inputId);
+    combo(input, (i) => {
+      input.value = labels[i];
+      input.classList.remove('bad');
+      showErr(inputId + '-err', '');
+      state[key] = i;
+      changed();
+    });
+    input.addEventListener('change', () => {
+      const i = findLoc(input.value);
+      input.classList.toggle('bad', i === -1);
+      showErr(inputId + '-err', i === -1 ? `No encuentro «${input.value.trim()}». Elige una ubicación de la lista.` : '');
+      state[key] = i === null || i === -1 ? null : i;
+      if (i !== null && i >= 0) input.value = labels[i];
+      changed();
+    });
+  }
+
+  function addStop() {
+    const input = $('stop-in');
+    const i = findLoc(input.value);
+    if (i === null) return;
+    if (i === -1) { input.classList.add('bad'); showErr('stop-err', `No encuentro «${input.value.trim()}». Elige una ubicación de la lista.`); return; }
+    addStopIdx(i);
+  }
+  function addStopIdx(i) {
+    const input = $('stop-in');
+    input.classList.remove('bad');
+    if (state.stops.includes(i)) { showErr('stop-err', `${name(i)} ya está en la lista.`); return; }
+    if (state.stops.length >= R.MAX_STOPS) { showErr('stop-err', `Máximo ${R.MAX_STOPS} paradas.`); return; }
+    showErr('stop-err', '');
+    state.stops.push(i);
+    input.value = '';
+    changed();
+  }
+
+  function renderForm() {
+    for (const k of ['start', 'end']) if (document.activeElement !== $(k)) $(k).value = state[k] === null ? '' : labels[state[k]];
+    $('stops').innerHTML = state.stops.map((i, n) => `<li><span>${esc(name(i))} <small>${esc(where(D.locations[i]))}</small></span><button type="button" data-rm="${n}" aria-label="Quitar ${esc(name(i))}">×</button></li>`).join('');
+    $('stops-hint').textContent = state.stops.length ? `${state.stops.length} de ${R.MAX_STOPS} paradas. El orden en que las añades da igual.` : 'Sin paradas: ruta directa de origen a destino.';
+    $('stop-add').disabled = state.stops.length >= R.MAX_STOPS;
+  }
+
+  // ---------- Resultado ----------
+  let lastPlan = null;
+  function renderResult() {
+    const out = $('result');
+    lastPlan = null;
+    $('maps-panel').hidden = true;
+    updateBar();
+    if (state.start === null || state.end === null) {
+      out.innerHTML = `<p class="empty">Escribe el origen, añade las paradas de recogida y elige el destino. La ruta más corta aparecerá aquí.</p>`;
+      return;
+    }
+    let plan;
+    try {
+      plan = R.plan(D, { start: state.start, end: state.end, stops: state.stops });
+    } catch (e) {
+      out.innerHTML = `<p class="empty">${esc(e.message)}</p>`;
+      return;
+    }
+    lastPlan = plan;
+    const b = plan.best, a = plan.asEntered;
+    for (const i of state.done) if (!b.stops.slice(1, -1).includes(i)) state.done.delete(i);
+    const saved = a.total.km - b.total.km;
+    const savedTxt = saved > 1000 ? fmtDist(saved) : '0';
+    const savedSub = saved > 1000
+      ? `${((saved / a.total.km) * 100).toFixed(0)} % menos que en el orden en que las añadiste`
+      : state.stops.length > 1 ? 'Tu orden ya era el óptimo' : 'Sin paradas que reordenar';
+    const longest = Math.max(...b.legs.map((l) => l.km));
+
+    const tiles = `
+      <div class="tiles">
+        <div class="tile"><div class="k">Distancia total</div><div class="v">${fmtDist(b.total.km)}</div><div class="s">${b.legs.length} tramo${b.legs.length > 1 ? 's' : ''}${b.total.jumps ? ` · ${b.total.jumps} salto${b.total.jumps > 1 ? 's' : ''} de sistema` : ''}</div></div>
+        <div class="tile"><div class="k">Tramo más largo</div><div class="v">${fmtDist(longest)}</div><div class="s">Comprueba que te llega el combustible</div></div>
+        <div class="tile save"><div class="k">Ahorro</div><div class="v">${savedTxt}</div><div class="s">${savedSub}</div></div>
+      </div>`;
+
+    // Itinerario: paradas numeradas y, entre ellas, la distancia de cada tramo.
+    const rows = [];
+    b.stops.forEach((loc, n) => {
+      const first = n === 0, last = n === b.stops.length - 1;
+      const pickup = !first && !last, done = pickup && state.done.has(loc);
+      const role = first ? '<span class="chip">Origen</span>'
+        : last ? '<span class="chip drop">Entrega</span>'
+        : `<button type="button" class="tick" data-done="${loc}" aria-pressed="${done}" aria-label="Recogida en ${esc(name(loc))}: marcar como hecha"><span class="box" aria-hidden="true"></span>Recogida</button>`;
+      rows.push(`<li class="stop${first ? ' first' : ''}${last ? ' last' : ''}${done ? ' done' : ''}"><span class="num">${n + 1}</span><div><div class="nm">${esc(name(loc))}</div><div class="wh">${esc(where(D.locations[loc]))}</div></div>${role}</li>`);
+      if (last) return;
+      const l = b.legs[n];
+      let note = '';
+      if (l.jumps) {
+        const via = l.segs.filter((s) => s.jump).map((s) => `${name(s.to)} (${D.locations[s.to].s})`).join(', ');
+        note = `<span class="note">Salto entre sistemas vía ${esc(via)}.</span>`;
+      }
+      rows.push(`<li class="leg"><span class="rail" aria-hidden="true"></span><div class="data"><span><b>${fmtDist(l.km)}</b></span>${note}</div></li>`);
+    });
+
+    out.innerHTML = `${tiles}
+      <p class="progress" id="progress" aria-live="polite" hidden></p>
+      <ol class="itin" aria-label="Itinerario">${rows.join('')}</ol>
+      <div class="actions"><button type="button" class="primary" id="copy">Copiar ruta</button><span class="hint" id="copy-msg" style="margin:0">Texto listo para pegar en Discord.</span></div>
+      <textarea id="copy-txt" readonly hidden style="width:100%;min-height:140px;font:13px/1.4 var(--mono)"></textarea>`;
+    $('copy').addEventListener('click', copyRoute);
+    renderProgress();
+    updateBar();
+    renderMaps(b);
+  }
+
+  // Progreso de recogidas (línea sobre el itinerario y barra inferior del móvil).
+  function renderProgress() {
+    if (!lastPlan) return;
+    const b = lastPlan.best;
+    const pickups = b.stops.slice(1, -1);
+    const done = pickups.filter((i) => state.done.has(i)).length;
+    const p = $('progress');
+    p.hidden = !pickups.length;
+    p.classList.toggle('all', pickups.length > 0 && done === pickups.length);
+    p.innerHTML = done === pickups.length
+      ? `<span><b>Todas las recogidas hechas.</b> Rumbo a la entrega.</span><button type="button" class="link" id="undone">Desmarcar todas</button>`
+      : `<span><b>${done} de ${pickups.length}</b> recogidas hechas</span>${done ? '<button type="button" class="link" id="undone">Desmarcar todas</button>' : ''}`;
+    $('mbar-txt').textContent = pickups.length
+      ? `${fmtDist(b.total.km)} · ${done}/${pickups.length} recogidas`
+      : `${fmtDist(b.total.km)} · directa`;
+  }
+
+  function routeText() {
+    const b = lastPlan.best;
+    const lines = ['Ruta de carga (la más corta)'];
+    b.stops.forEach((loc, n) => {
+      const role = n === 0 ? 'Origen' : n === b.stops.length - 1 ? 'Entrega' : state.done.has(loc) ? 'Recogida ✓' : 'Recogida';
+      lines.push(`${n + 1}. ${name(loc)} (${where(D.locations[loc])}) · ${role}`);
+      if (n < b.legs.length) lines.push(`   ↓ ${fmtDist(b.legs[n].km)}`);
+    });
+    lines.push(`Total: ${fmtDist(b.total.km)}`);
+    return lines.join('\n');
+  }
+  function copyRoute() {
+    const txt = routeText();
+    const box = $('copy-txt');
+    const msg = $('copy-msg');
+    const fallback = () => { box.hidden = false; box.value = txt; box.focus(); box.select(); msg.textContent = 'Selecciónalo y cópialo con Ctrl+C.'; };
+    try {
+      navigator.clipboard.writeText(txt).then(() => { msg.textContent = 'Ruta copiada.'; }, fallback);
+    } catch (e) { fallback(); }
+  }
+
+  // Mapa cenital de cada sistema que toca la ruta.
+  function renderMaps(best) {
+    const paths = {};
+    let cur = null, curSys = null;
+    for (const leg of best.legs) {
+      for (const seg of leg.segs) {
+        const sys = D.locations[seg.from].s;
+        if (sys !== curSys) { curSys = sys; cur = [seg.from]; (paths[sys] ||= []).push(cur); }
+        if (cur[cur.length - 1] !== seg.from) cur.push(seg.from);
+        cur.push(seg.to);
+        if (seg.jump) curSys = null;
+      }
+    }
+    const systems = Object.keys(paths);
+    if (!systems.length) return;
+    const S = 400, C = S / 2;
+    const html = systems.map((sys) => {
+      const planets = D.bodies.filter((b) => b.s === sys && b.k === 'planeta');
+      const pts = paths[sys].flat().map((i) => D.locations[i]);
+      const maxR = Math.max(...planets.map((p) => Math.hypot(p.x, p.y)), ...pts.map((p) => Math.hypot(p.x, p.y)), 1);
+      const k = (C - 34) / maxR;
+      const X = (p) => (C + p.x * k).toFixed(1), Y = (p) => (C - p.y * k).toFixed(1);
+      const orbits = planets.map((p) => `<circle cx="${C}" cy="${C}" r="${(Math.hypot(p.x, p.y) * k).toFixed(1)}" fill="none" stroke="var(--line)" stroke-width="1"/>`).join('');
+      const bodies = planets.map((p) => `<circle cx="${X(p)}" cy="${Y(p)}" r="4" fill="var(--muted)"/><text x="${X(p)}" y="${(Y(p) - 8)}" fill="var(--muted)" font-size="11" text-anchor="middle" font-family="var(--body)">${esc(p.n)}</text>`).join('');
+      const lines = paths[sys].map((path) => `<polyline points="${path.map((i) => X(D.locations[i]) + ',' + Y(D.locations[i])).join(' ')}" fill="none" stroke="var(--cyan)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+      const gws = [...new Set(paths[sys].flat())].filter((i) => D.locations[i].c === 'gateway' && !best.stops.includes(i))
+        .map((i) => { const g = D.locations[i]; return `<rect x="${X(g) - 5}" y="${Y(g) - 5}" width="10" height="10" transform="rotate(45 ${X(g)} ${Y(g)})" fill="var(--panel)" stroke="var(--cyan)" stroke-width="2"/><text x="${X(g)}" y="${Y(g) + 20}" fill="var(--cyan)" font-size="11" text-anchor="middle" font-family="var(--body)">${esc(g.n)}</text>`; }).join('');
+      const marks = best.stops.map((i, n) => [i, n]).filter(([i]) => D.locations[i].s === sys).reverse()
+        .map(([i, n]) => {
+          const l = D.locations[i], last = n === best.stops.length - 1;
+          const fill = last ? 'var(--amber)' : n === 0 ? 'var(--cyan)' : 'var(--panel)';
+          const ink = last ? 'var(--amber-ink)' : n === 0 ? 'var(--panel)' : 'var(--cyan)';
+          const shape = last
+            ? `<rect x="${X(l) - 9}" y="${Y(l) - 9}" width="18" height="18" rx="3" fill="${fill}" stroke="var(--amber)" stroke-width="2"/>`
+            : `<circle cx="${X(l)}" cy="${Y(l)}" r="9" fill="${fill}" stroke="var(--cyan)" stroke-width="2"/>`;
+          return `${shape}<text x="${X(l)}" y="${(+Y(l) + 4).toFixed(1)}" fill="${ink}" font-size="11" font-weight="600" text-anchor="middle" font-family="var(--mono)">${n + 1}</text>`;
+        }).join('');
+      return `<figure class="map" style="margin:0"><p class="cap">${esc(sys)}</p><svg viewBox="0 0 ${S} ${S}" role="img" aria-label="Mapa de la ruta en ${esc(sys)}"><rect width="${S}" height="${S}" fill="var(--bg)"/>${orbits}<circle cx="${C}" cy="${C}" r="7" fill="var(--amber)"/>${bodies}${lines}${gws}${marks}</svg></figure>`;
+    }).join('');
+    $('maps').innerHTML = html;
+    $('maps-panel').hidden = false;
+  }
+
+  // Barra inferior (solo móvil): visible si hay ruta y el bloque de resultado no está en pantalla.
+  let routeVisible = false;
+  function updateBar() { $('mbar').hidden = !lastPlan || routeVisible; }
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => { routeVisible = e.isIntersecting; updateBar(); }).observe($('result'));
+  }
+  $('mbar-go').addEventListener('click', () => {
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('result').closest('.panel').scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+  });
+
+  function changed() {
+    save();
+    renderForm();
+    renderResult();
+  }
+
+  // ---------- Arranque ----------
+  fillLists();
+  load();
+  bindLoc('start', 'start');
+  bindLoc('end', 'end');
+  combo($('stop-in'), addStopIdx);
+  $('stop-add').addEventListener('click', addStop);
+  $('stop-in').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.defaultPrevented) { e.preventDefault(); addStop(); } });
+  $('stops').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rm]');
+    if (!b) return;
+    state.stops.splice(+b.dataset.rm, 1);
+    changed();
+  });
+  $('roundtrip').addEventListener('click', () => { if (state.start !== null) { state.end = state.start; showErr('end-err', ''); $('end').classList.remove('bad'); changed(); } });
+  // Checks de recogida: se actualizan en el sitio, sin recalcular ni mover la página.
+  $('result').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-done]');
+    if (t) {
+      const i = +t.dataset.done;
+      if (state.done.has(i)) state.done.delete(i); else state.done.add(i);
+      const on = state.done.has(i);
+      t.setAttribute('aria-pressed', String(on));
+      t.closest('.stop').classList.toggle('done', on);
+      save();
+      renderProgress();
+    } else if (e.target.closest('#undone')) {
+      state.done.clear();
+      save();
+      renderResult();
+    }
+  });
+  $('reset').addEventListener('click', () => {
+    Object.assign(state, { start: null, end: null, stops: [], done: new Set() });
+    ['start', 'end', 'stop-in'].forEach((id) => { $(id).value = ''; $(id).classList.remove('bad'); });
+    ['start-err', 'end-err', 'stop-err'].forEach((id) => showErr(id, ''));
+    changed();
+  });
+  renderForm();
+  renderResult();
+
+  // Web instalable y sin conexión (PWA). No aplica dentro de la app Android ni sin manifiesto.
+  const canSW = location.protocol === 'https:' || location.hostname === 'localhost';
+  if ('serviceWorker' in navigator && canSW && !window.Capacitor && document.querySelector('link[rel="manifest"]')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();

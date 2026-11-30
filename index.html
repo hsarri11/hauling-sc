@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="es" class="standalone">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ruta de Carga</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#0e141a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: consola de despacho de carga. Planificador a la izquierda, manifiesto de ruta y mapa a la derecha; una columna en móvil. */
+:root {
+  --bg: #eceff2; --panel: #fbfcfd; --ink: #17212b; --muted: #586673; --line: #d3dae0; --soft: #e2e7eb;
+  --amber: #b8661a; --amber-ink: #ffffff; --cyan: #0f7a90; --warn: #b3261e; --ok: #2c7a4b;
+  --display: "Chakra Petch", "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e141a; --panel: #151d25; --ink: #dce4ea; --muted: #8f9daa; --line: #283440; --soft: #1d2731;
+    --amber: #eda04c; --amber-ink: #1a1106; --cyan: #4fc1d8; --warn: #ff8074; --ok: #6cc596; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e141a; --panel: #151d25; --ink: #dce4ea; --muted: #8f9daa; --line: #283440; --soft: #1d2731;
+  --amber: #eda04c; --amber-ink: #1a1106; --cyan: #4fc1d8; --warn: #ff8074; --ok: #6cc596; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 0 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.stripe { height: 6px; background: repeating-linear-gradient(-45deg, var(--amber) 0 12px, var(--ink) 12px 24px); }
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; padding-block: 22px 18px; }
+h1 { font: 600 2rem/1.1 var(--display); letter-spacing: .02em; margin: 0; text-transform: uppercase; text-wrap: balance; }
+h1 span { color: var(--amber); }
+.tag { color: var(--muted); margin: 4px 0 0; }
+.src { font: 12px/1.4 var(--mono); color: var(--muted); text-align: right; }
+h2 { font: 600 .8rem/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+/* Columnas: una en móvil y en la pantalla exterior de los plegables; dos desde 640 px
+   (plegable abierto, tablet, PC). Con bisagra vertical, cada columna va en una mitad. */
+.grid { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1023px) { .grid { grid-template-columns: minmax(0, 290px) minmax(0, 1fr); gap: 14px; } }
+@media (max-width: 639px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+@media (horizontal-viewport-segments: 2) {
+  .wrap { max-width: none; }
+  .grid {
+    grid-template-columns: calc(env(viewport-segment-width 0 0) - max(16px, env(safe-area-inset-left, 0px))) calc(env(viewport-segment-width 1 0) - max(16px, env(safe-area-inset-right, 0px)));
+    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0));
+  }
+}
+/* Pantallas muy estrechas (exterior de plegables) */
+@media (max-width: 360px) {
+  h1 { font-size: 1.6rem; }
+  .src { text-align: left; }
+  .panel { padding: 14px; }
+  .row { flex-direction: column; }
+}
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 18px; min-width: 0; }
+.stack { display: grid; gap: 16px; }
+label, .lbl { display: block; font: 500 .78rem/1.2 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.standalone body { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+input[type="text"] {
+  width: 100%; font: 16px/1.3 var(--body); color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 4px; padding: 9px 10px; min-width: 0;
+}
+input:focus-visible, button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+input.bad { border-color: var(--warn); }
+.hint { font-size: .82rem; color: var(--muted); margin: 6px 0 0; }
+.hint.err { color: var(--warn); }
+.row { display: flex; gap: 8px; }
+.row > input { flex: 1; }
+button { -webkit-tap-highlight-color: transparent; font: 600 .85rem/1 var(--display); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border-radius: 4px; padding: 10px 14px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); }
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); }
+button.link { background: none; border: 0; padding: 4px 0; color: var(--cyan); text-transform: none; letter-spacing: 0; font: 500 .85rem/1 var(--body); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.stops { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.stops li { display: flex; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 6px 6px 10px; min-width: 0; }
+.stops li span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .9rem; }
+.stops li small { color: var(--muted); }
+.stops li button { padding: 4px 9px; font-size: 1rem; line-height: 1; }
+/* Buscador de ubicaciones: igual en PC (teclado) y en móvil (táctil) */
+.combo { position: relative; flex: 1; min-width: 0; }
+.menu { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; max-height: min(320px, 50vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--muted); border-radius: 4px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+.menu li { padding: 8px 10px; border-radius: 3px; cursor: pointer; display: grid; gap: 1px; }
+.menu li b { font-weight: 600; overflow-wrap: anywhere; }
+.menu li small { color: var(--muted); font-size: .8rem; }
+.menu li[aria-selected="true"], .menu li:hover { background: var(--soft); }
+.menu .none { color: var(--muted); cursor: default; }
+/* Pantallas táctiles: objetivos de al menos 44 px */
+@media (pointer: coarse) {
+  input[type="text"], button { min-height: 44px; }
+  button.link { min-height: 44px; }
+  .stops li button { min-width: 44px; }
+  .menu li { padding: 11px 10px; }
+}
+/* Barra inferior en móvil para saltar a la ruta */
+.mbar { position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; background: var(--ink); color: var(--bg); padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.mbar span { flex: 1; min-width: 0; font: 500 .95rem/1.3 var(--mono); }
+.mbar button { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); }
+@media (min-width: 640px) { .mbar { display: none; } }
+@media (max-width: 639px) { .wrap { padding-block-end: 96px; } }
+/* Resultado */
+/* El resultado se adapta al ancho de su columna, no al de la pantalla (clave en plegables) */
+#result { container-type: inline-size; display: grid; gap: 14px; }
+.tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+@container (min-width: 480px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tile { background: var(--panel); padding: 14px 16px; min-width: 0; }
+.tile .k { font: 500 .72rem/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.tile .v { font: 500 1.45rem/1.2 var(--mono); margin-top: 6px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tile .s { font-size: .8rem; color: var(--muted); margin-top: 2px; }
+.tile.save .v { color: var(--ok); }
+.itin { list-style: none; margin: 0; padding: 0; }
+.stop { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; }
+.num { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font: 600 .85rem/1 var(--mono); border: 2px solid var(--cyan); color: var(--cyan); background: var(--panel); }
+.stop.first .num { background: var(--cyan); color: var(--panel); }
+.stop.last .num { border-color: var(--amber); background: var(--amber); color: var(--amber-ink); border-radius: 4px; }
+.stop .nm { font-weight: 600; overflow-wrap: anywhere; }
+.stop .wh { color: var(--muted); font-size: .85rem; }
+.chip { font: 600 .68rem/1 var(--display); letter-spacing: .1em; text-transform: uppercase; padding: 5px 7px; border-radius: 3px; background: var(--soft); color: var(--muted); white-space: nowrap; }
+.chip.drop { background: var(--amber); color: var(--amber-ink); }
+/* Check de recogida: marca las paradas por las que ya habéis pasado */
+button.tick { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border-radius: 3px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: 600 .68rem/1 var(--display); letter-spacing: .1em; }
+.tick .box { width: 15px; height: 15px; border: 2px solid var(--muted); border-radius: 3px; display: grid; place-items: center; flex: none; }
+.tick[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.tick[aria-pressed="true"] .box { border-color: currentColor; }
+.tick[aria-pressed="true"] .box::after { content: ""; width: 4px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.stop.done .nm, .stop.done .wh { opacity: .55; }
+.stop.done .num { border-color: var(--ok); background: var(--ok); color: var(--panel); }
+.progress { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; font-size: .9rem; color: var(--muted); }
+.progress b { color: var(--ink); font-weight: 600; }
+.progress.all b { color: var(--ok); }
+.leg { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; }
+.leg .rail { justify-self: center; width: 2px; background: repeating-linear-gradient(var(--cyan) 0 6px, transparent 6px 10px); }
+.leg .data { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 6px 0 8px; font: 13px/1.4 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.leg .data b { color: var(--ink); font-weight: 500; }
+.leg .note { flex-basis: 100%; font-family: var(--body); }
+.maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 440px)); gap: 14px; }
+.map { min-width: 0; }
+.map svg { display: block; width: 100%; height: auto; max-width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
+.map .cap { font: 600 .75rem/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.empty { color: var(--muted); padding: 24px 0; }
+.how { font-size: .88rem; color: var(--muted); max-width: 72ch; }
+.how ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.how b { color: var(--ink); font-weight: 600; }
+footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
+@media (prefers-reduced-motion: no-preference) { .tile .v, .itin { transition: opacity .2s; } }
+</style>
+</head>
+<body>
+<div class="stripe" aria-hidden="true"></div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Ruta de <span>Carga</span></h1>
+      <p class="tag">El orden más corto para recoger en todas tus paradas y entregar en destino. Stanton, Pyro y Nyx.</p>
+    </div>
+    <div class="src" id="src"></div>
+  </header>
+
+  <div class="grid">
+    <section class="panel stack" aria-labelledby="t-plan">
+      <h2 id="t-plan">Planificador</h2>
+
+      <div>
+        <label for="start">Origen</label>
+        <div class="combo"><input type="text" id="start" autocomplete="off" spellcheck="false" placeholder="Estación, ciudad o puesto"></div>
+        <p class="hint err" id="start-err" hidden></p>
+      </div>
+
+      <div>
+        <label for="stop-in">Paradas de recogida</label>
+        <div class="row">
+          <div class="combo"><input type="text" id="stop-in" autocomplete="off" spellcheck="false" placeholder="Añade una parada"></div>
+          <button type="button" id="stop-add">Añadir</button>
+        </div>
+        <p class="hint err" id="stop-err" hidden></p>
+        <ul class="stops" id="stops"></ul>
+        <p class="hint" id="stops-hint"></p>
+      </div>
+
+      <div>
+        <label for="end">Destino (entrega)</label>
+        <div class="combo"><input type="text" id="end" autocomplete="off" spellcheck="false" placeholder="Dónde dejas la carga"></div>
+        <p class="hint err" id="end-err" hidden></p>
+        <button type="button" class="link" id="roundtrip">Volver al origen</button>
+      </div>
+
+      <p class="hint">La ruta más corta es la que menos combustible cuántico gasta, sea cual sea tu nave o tu motor.</p>
+
+      <button type="button" id="reset" class="link">Vaciar planificador</button>
+    </section>
+
+    <section class="stack" aria-labelledby="t-route">
+      <div class="panel stack">
+        <h2 id="t-route">Ruta óptima</h2>
+        <div id="result"><p class="empty">Escribe el origen, añade las paradas de recogida y elige el destino. La ruta más corta aparecerá aquí.</p></div>
+      </div>
+      <div class="panel" id="maps-panel" hidden>
+        <h2>Mapa del sistema</h2>
+        <div class="maps" id="maps"></div>
+      </div>
+      <div class="panel how">
+        <h2>Cómo se calcula</h2>
+        <ul>
+          <li><b>Distancias</b> en línea recta de salto cuántico, con las coordenadas extraídas de los archivos del juego. Entre dos puntos de la misma superficie se usa el arco sobre el planeta o la luna.</li>
+          <li><b>Orden óptimo</b> exacto (Held-Karp): prueba todas las combinaciones de paradas, hasta 15.</li>
+          <li><b>Sin nave ni motor</b>: el combustible cuántico y el tiempo de viaje crecen con la distancia, así que la ruta más corta sirve para cualquier configuración.</li>
+          <li><b>No se tiene en cuenta</b> que un planeta bloquee el salto (a veces hay que hacer un salto intermedio), el vuelo en atmósfera hasta los puestos de superficie ni las paradas para repostar.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+  <footer>Herramienta de fans, sin relación con Cloud Imperium Games. Star Citizen® es una marca de Cloud Imperium Rights LLC.</footer>
+</div>
+
+<div class="mbar" id="mbar" hidden><span id="mbar-txt"></span><button type="button" id="mbar-go">Ver ruta</button></div>
+<script src="data.js"></script>
+<script src="solver.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
