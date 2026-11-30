@@ -4,6 +4,10 @@
 const { app, BrowserWindow, Menu, shell, ipcMain, net } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
+const { setupOverlay } = require('./overlay.cjs');
+
+// Para pruebas y desarrollo: carpeta de datos alternativa, sin tocar la de la app instalada.
+if (process.env.HAULING_USER_DATA) app.setPath('userData', process.env.HAULING_USER_DATA);
 
 const RELEASES_API = 'https://api.github.com/repos/hsarri11/hauling-sc/releases/latest';
 // electron-builder define esta variable al lanzar el .exe portable, que no puede actualizarse a sí mismo.
@@ -13,6 +17,7 @@ const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let win = null;
+let overlay = null; // ventana superpuesta sobre el juego (electron/overlay.cjs)
 let updateState = null; // último estado, por si la página lo pide después de que ocurra
 const isWeb = (url) => /^https?:\/\//i.test(url);
 
@@ -32,6 +37,7 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: false,
+      backgroundThrottling: false, // responde a la tecla de la superposición aunque esté minimizada
     },
   });
   win.once('ready-to-show', () => win.show());
@@ -48,7 +54,12 @@ function createWindow() {
   });
 
   win.loadFile(path.join(__dirname, '..', 'www', 'index.html'));
-  win.on('closed', () => { win = null; });
+  // Al cerrar la app se cierra también la superposición (si no, quedaría abierta sin nada detrás).
+  win.on('closed', () => {
+    win = null;
+    if (overlay) overlay.destroy();
+    app.quit();
+  });
 }
 
 // ---------- Actualizaciones ----------
@@ -104,6 +115,8 @@ app.on('second-instance', () => {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null); // sin barra de menús: la app es una sola pantalla
   createWindow();
+  overlay = setupOverlay(() => win);
+  overlay.start();
   if (app.isPackaged) {
     if (isPortable) checkPortable();
     else startAutoUpdate();

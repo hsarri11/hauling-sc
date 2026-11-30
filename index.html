@@ -71,6 +71,11 @@ input[type="text"] {
 }
 input:focus-visible, button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 input.bad { border-color: var(--warn); }
+select { width: 100%; font: 16px/1.3 var(--body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 9px 10px; min-width: 0; }
+select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+@media (pointer: coarse) { select { min-height: 44px; } }
+.ovbox { border-top: 1px solid var(--line); padding-top: 16px; }
+.ovbox b { color: var(--ink); font-weight: 600; }
 .hint { font-size: .82rem; color: var(--muted); margin: 6px 0 0; }
 .hint.err { color: var(--warn); }
 .row { display: flex; gap: 8px; }
@@ -204,6 +209,26 @@ footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
       <p class="hint">La ruta más corta es la que menos combustible cuántico gasta, sea cual sea tu nave o tu motor.</p>
 
       <button type="button" id="reset" class="link">Vaciar planificador</button>
+
+      <div class="ovbox stack" id="ov-panel" hidden>
+        <h2>Ventana sobre el juego</h2>
+        <p class="hint" style="margin:0">Muestra la próxima parada y su distancia encima de Star Citizen. Pon el juego en <b>Ventana sin bordes</b> (Borderless): en pantalla completa no se ve.</p>
+        <button type="button" class="primary" id="ov-toggle" aria-pressed="false">Mostrar en el juego</button>
+        <div>
+          <label for="ov-key">Tecla para marcar la parada como hecha</label>
+          <select id="ov-key"></select>
+          <p class="hint">Solo está activa mientras la ventana se muestra. Si ya la usas en el juego, elige otra.</p>
+        </div>
+        <div>
+          <label for="ov-pos">Posición</label>
+          <select id="ov-pos"></select>
+        </div>
+        <div id="ov-disp-wrap" hidden>
+          <label for="ov-disp">Pantalla</label>
+          <select id="ov-disp"></select>
+        </div>
+        <p class="hint err" id="ov-err" hidden></p>
+      </div>
     </section>
 
     <section class="stack" aria-labelledby="t-route">

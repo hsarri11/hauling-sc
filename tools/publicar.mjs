@@ -24,7 +24,10 @@ const GH = fs.existsSync(ghLocal) ? ghLocal : 'gh';
 
 const run = (cmd, args, opts = {}) => {
   console.log(`\n> ${path.basename(cmd)} ${args.join(' ')}`);
-  execFileSync(cmd, args, { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32', ...opts });
+  // En Windows, npx y los .bat necesitan la consola; el resto se lanza directo para que los
+  // argumentos con espacios (como el título de la versión) no se partan.
+  const shell = process.platform === 'win32' && /(^npx$|\.(bat|cmd)$)/i.test(cmd);
+  execFileSync(cmd, args, { cwd: ROOT, stdio: 'inherit', shell, ...opts });
 };
 const quiet = (cmd, args) => execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 

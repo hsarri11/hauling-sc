@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Hauling SC · próxima parada</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@500&display=swap">
+<style>
+/* Superposición sobre el juego: fondo 65 % transparente y texto opaco con sombra,
+   para que se lea sobre cualquier escena sin tapar el juego. */
+:root {
+  --bg: rgba(14, 20, 26, .35); /* 65 % transparente */
+  --line: rgba(255, 255, 255, .22);
+  --ink: #f2f6f9;
+  --muted: rgba(242, 246, 249, .8);
+  --amber: #f3a650;
+  --cyan: #5fd0e6;
+  --green: #4ade80;
+  --done: rgba(22, 163, 74, .97);
+  --display: "Chakra Petch", "Bahnschrift", "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+  --body: "IBM Plex Sans", "Segoe UI", sans-serif;
+}
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; cursor: default; }
+.card {
+  position: absolute; inset: 6px; box-sizing: border-box; overflow: hidden;
+  display: grid; align-content: center; gap: 3px; padding: 10px 16px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--bg);
+  color: var(--ink); font-family: var(--body);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .55);
+}
+.top { display: flex; justify-content: space-between; gap: 12px; font: 600 11px/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
+.key { color: var(--muted); letter-spacing: .06em; white-space: nowrap; }
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; min-width: 0; }
+.name { font: 600 22px/1.2 var(--display); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dist { font: 500 22px/1.2 var(--mono); color: var(--cyan); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.where { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.complete .top { color: var(--green); }
+
+/* Destello verde al marcar la parada con la tecla */
+.done {
+  position: absolute; inset: 0; display: flex; align-items: center; gap: 14px; padding: 0 18px;
+  background: var(--done); color: #fff; opacity: 0; text-shadow: none;
+}
+.done svg { width: 40px; height: 40px; flex: none; }
+.done path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 34; stroke-dashoffset: 34; }
+.done > div { min-width: 0; }
+.done .t1 { font: 600 12px/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; }
+.done .t2 { font: 600 20px/1.25 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.flash .done { animation: flash 1.15s ease-out forwards; }
+.card.flash .done path { animation: tick .35s .12s ease-out forwards; }
+@keyframes flash {
+  0% { opacity: 0; transform: scale(.97); }
+  12% { opacity: 1; transform: scale(1); }
+  68% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes tick { to { stroke-dashoffset: 0; } }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="top"><span id="label">Hauling SC</span><span class="key" id="key"></span></div>
+  <div class="row"><span class="name" id="name">Sin ruta</span><span class="dist" id="dist"></span></div>
+  <div class="where" id="where">Planifica la ruta en la app</div>
+  <div class="done" aria-hidden="true">
+    <svg viewBox="0 0 40 40"><path d="M9 21 l7 7 L31 12"/></svg>
+    <div><div class="t1" id="done-t1">Recogida completada</div><div class="t2" id="done-t2"></div></div>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let busy = false;
+  let pending = null;
+
+  function paint(info, key) {
+    const card = $('card');
+    card.classList.toggle('complete', Boolean(info && info.kind === 'complete'));
+    if (!info) {
+      $('label').textContent = 'Hauling SC';
+      $('name').textContent = 'Sin ruta';
+      $('dist').textContent = '';
+      $('where').textContent = 'Planifica la ruta en la app';
+      $('key').textContent = '';
+    } else if (info.kind === 'complete') {
+      $('label').textContent = 'Ruta completada';
+      $('name').textContent = `Entregado en ${info.name}`;
+      $('dist').textContent = '';
+      $('where').textContent = info.where;
+      $('key').textContent = '';
+    } else {
+      $('label').textContent = info.role === 'Entrega'
+        ? 'Entrega final'
+        : `Próxima recogida · ${info.pickupsDone + 1} de ${info.pickups}`;
+      $('name').textContent = info.name;
+      $('dist').textContent = info.dist;
+      $('where').textContent = info.where;
+      $('key').textContent = `${key}: hecha`;
+    }
+  }
+
+  window.overlayApi.onShow(({ info, flash, key }) => {
+    if (!flash) {
+      if (busy) pending = { info, key };
+      else paint(info, key);
+      return;
+    }
+    const card = $('card');
+    $('done-t1').textContent = info && info.kind === 'complete' ? 'Entrega completada' : 'Recogida completada';
+    $('done-t2').textContent = (info && info.completed) || '';
+    card.classList.remove('flash');
+    void card.offsetWidth; // reinicia la animación si se pulsa dos veces seguidas
+    card.classList.add('flash');
+    busy = true;
+    setTimeout(() => paint(info, key), 450); // el contenido cambia mientras el verde lo tapa
+    setTimeout(() => {
+      busy = false;
+      card.classList.remove('flash');
+      if (pending) { paint(pending.info, pending.key); pending = null; }
+    }, 1200);
+  });
+</script>
+</body>
+</html>

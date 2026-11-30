@@ -1,5 +1,5 @@
-// Puente entre la página y la app de escritorio. Solo expone lo necesario para las actualizaciones;
-// la página no tiene acceso a Node ni al sistema.
+// Puente entre la página y la app de escritorio. Solo expone lo necesario para las actualizaciones
+// y la ventana superpuesta; la página no tiene acceso a Node ni al sistema.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('haulingDesktop', {
@@ -9,5 +9,11 @@ contextBridge.exposeInMainWorld('haulingDesktop', {
   },
   installUpdate() {
     ipcRenderer.send('update:install');
+  },
+  overlay: {
+    getConfig: () => ipcRenderer.invoke('overlay:get-config'),
+    setConfig: (change) => ipcRenderer.invoke('overlay:set-config', change),
+    sendInfo: (info, flash) => ipcRenderer.send('overlay:info', { info, flash }),
+    onAdvance(callback) { ipcRenderer.on('overlay:advance', () => callback()); },
   },
 });

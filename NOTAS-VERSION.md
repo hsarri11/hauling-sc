@@ -1,8 +1,11 @@
 ## Novedades
 
-- **Nuevo nombre: Hauling SC** (antes Ruta de Carga).
-- **Actualizaciones automáticas en Windows:** la versión instalada busca versiones nuevas al abrirse, las descarga en segundo plano y se instala al cerrar (o al pulsar «Reiniciar y actualizar»).
-- **Aviso de versión nueva** en el portable y en el APK, con enlace de descarga.
+- **Ventana sobre el juego (Windows):** muestra la próxima parada y la distancia hasta ella encima de Star Citizen, con el fondo transparente al 65 %.
+  - Ábrela desde la app con «Mostrar en el juego».
+  - Pon el juego en **Ventana sin bordes** (Borderless); en pantalla completa exclusiva no se ve.
+  - Pulsa **Bloq Despl** (o la tecla que elijas) al terminar una recogida: destello verde, se marca en la app y pasa a la siguiente parada. En la entrega muestra «Ruta completada».
+  - No captura el ratón ni quita el foco al juego, y no se mete dentro del juego.
+  - Puedes elegir tecla (Bloq Despl, F13, F14 o Ctrl+Alt+Mayús+N), posición y pantalla.
 
 ## Qué descargar
 
@@ -13,6 +16,4 @@
 | `hauling-sc.apk` | **Android.** Avisa cuando hay versión nueva. |
 | `hauling-sc.html` | **Cualquier navegador**, en PC o móvil. |
 
-Windows mostrará «Windows protegió su PC» porque los .exe no están firmados: pulsa «Más información» y «Ejecutar de todas formas».
-
-Si tenías Ruta de Carga 1.2, instala esta versión una vez a mano; a partir de aquí el instalador se actualiza solo.
+Si tienes instalada la 1.3.0, esta versión se descarga sola al abrir la app.

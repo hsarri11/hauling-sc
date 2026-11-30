@@ -46,6 +46,11 @@
 
   // ---------- Estado ----------
   const state = { start: null, end: null, stops: [], done: new Set() };
+  // Ventana superpuesta (solo app de escritorio)
+  const desk = window.haulingDesktop || null;
+  let routeDone = false; // entrega marcada con la tecla de la superposición
+  let pendingFlash = false; // el próximo envío a la superposición lleva el destello verde
+  let lastCompleted = ''; // nombre de la parada que se acaba de marcar
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify({
@@ -174,6 +179,7 @@
     updateBar();
     if (state.start === null || state.end === null) {
       out.innerHTML = `<p class="empty">Escribe el origen, añade las paradas de recogida y elige el destino. La ruta más corta aparecerá aquí.</p>`;
+      syncOverlay();
       return;
     }
     let plan;
@@ -181,6 +187,7 @@
       plan = R.plan(D, { start: state.start, end: state.end, stops: state.stops });
     } catch (e) {
       out.innerHTML = `<p class="empty">${esc(e.message)}</p>`;
+      syncOverlay();
       return;
     }
     lastPlan = plan;
@@ -245,6 +252,46 @@
     $('mbar-txt').textContent = pickups.length
       ? `${fmtDist(b.total.km)} · ${done}/${pickups.length} recogidas`
       : `${fmtDist(b.total.km)} · directa`;
+    syncOverlay();
+  }
+
+  // Marca o desmarca una recogida en el sitio, sin recalcular ni mover la página.
+  function setDone(i, on) {
+    if (on) state.done.add(i); else { state.done.delete(i); routeDone = false; }
+    const t = $('result').querySelector(`[data-done="${i}"]`);
+    if (t) {
+      t.setAttribute('aria-pressed', String(on));
+      t.closest('.stop').classList.toggle('done', on);
+    }
+    save();
+    renderProgress();
+  }
+
+  // Próxima parada según el orden de la ruta: la primera recogida sin marcar o, si están todas, la entrega.
+  function nextStop() {
+    if (!lastPlan) return null;
+    const b = lastPlan.best, n = b.stops.length;
+    const pickups = b.stops.slice(1, -1);
+    const pickupsDone = pickups.filter((i) => state.done.has(i)).length;
+    for (let k = 1; k < n; k++) {
+      const loc = b.stops[k], isEnd = k === n - 1;
+      if (!isEnd && state.done.has(loc)) continue;
+      if (isEnd && routeDone) return { kind: 'complete', loc, name: name(loc), where: where(D.locations[loc]) };
+      return {
+        kind: 'next', loc, role: isEnd ? 'Entrega' : 'Recogida',
+        name: name(loc), where: where(D.locations[loc]), dist: fmtDist(b.legs[k - 1].km),
+        pickupsDone, pickups: pickups.length,
+      };
+    }
+    return null;
+  }
+
+  function syncOverlay() {
+    if (!desk || !desk.overlay) return;
+    const info = nextStop();
+    if (info && pendingFlash) info.completed = lastCompleted;
+    desk.overlay.sendInfo(info, pendingFlash);
+    pendingFlash = false;
   }
 
   function routeText() {
@@ -323,6 +370,7 @@
   });
 
   function changed() {
+    routeDone = false;
     save();
     renderForm();
     renderResult();
@@ -348,14 +396,10 @@
     const t = e.target.closest('[data-done]');
     if (t) {
       const i = +t.dataset.done;
-      if (state.done.has(i)) state.done.delete(i); else state.done.add(i);
-      const on = state.done.has(i);
-      t.setAttribute('aria-pressed', String(on));
-      t.closest('.stop').classList.toggle('done', on);
-      save();
-      renderProgress();
+      setDone(i, !state.done.has(i));
     } else if (e.target.closest('#undone')) {
       state.done.clear();
+      routeDone = false;
       save();
       renderResult();
     }
@@ -409,6 +453,43 @@
   }
   if (window.haulingDesktop) window.haulingDesktop.onUpdate(showUpdate);
   else if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) checkApk();
+
+  // ---------- Ventana sobre el juego (solo escritorio) ----------
+  if (desk && desk.overlay) initOverlay();
+  async function initOverlay() {
+    $('ov-panel').hidden = false;
+    let cfg = await desk.overlay.getConfig();
+    const fill = (sel, items, value) => {
+      sel.innerHTML = items.map((o) => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('');
+      sel.value = String(value);
+    };
+    const render = () => {
+      fill($('ov-key'), cfg.hotkeys, cfg.hotkey);
+      fill($('ov-pos'), cfg.positions, cfg.position);
+      fill($('ov-disp'), cfg.displays, cfg.display);
+      $('ov-disp-wrap').hidden = cfg.displays.length < 2;
+      $('ov-toggle').textContent = cfg.visible ? 'Ocultar del juego' : 'Mostrar en el juego';
+      $('ov-toggle').setAttribute('aria-pressed', String(cfg.visible));
+      showErr('ov-err', cfg.error);
+    };
+    const set = async (change) => { cfg = await desk.overlay.setConfig(change); render(); syncOverlay(); };
+    $('ov-toggle').addEventListener('click', () => set({ visible: !cfg.visible }));
+    $('ov-key').addEventListener('change', (e) => set({ hotkey: e.target.value }));
+    $('ov-pos').addEventListener('change', (e) => set({ position: e.target.value }));
+    $('ov-disp').addEventListener('change', (e) => set({ display: Number(e.target.value) }));
+
+    // Tecla pulsada en el juego: marca la próxima parada y la superposición hace el destello verde.
+    desk.overlay.onAdvance(() => {
+      const next = nextStop();
+      if (!next || next.kind !== 'next') return;
+      lastCompleted = next.name;
+      pendingFlash = true;
+      if (next.role === 'Recogida') setDone(next.loc, true); // también envía la próxima parada
+      else { routeDone = true; syncOverlay(); }
+    });
+    render();
+    syncOverlay();
+  }
 
   // Web instalable y sin conexión (PWA). No aplica dentro de la app Android ni sin manifiesto.
   const canSW = location.protocol === 'https:' || location.hostname === 'localhost';
