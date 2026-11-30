@@ -40,9 +40,12 @@ Las carpetas `www/`, `dist/` y `dist-desktop/` se generan solas con `npm run bui
 
 ## Usarla
 
-- **Android:** instala `dist/ruta-de-carga.apk` en el móvil (pásalo por Discord, Drive o cable y ábrelo;
-  Android pedirá permitir instalar apps de ese origen). Funciona sin conexión.
-- **Pasarla a amigos (PC o móvil):** envía `dist/ruta-de-carga.html`. Se abre en cualquier navegador, sin instalar nada.
+Todo se descarga desde [Releases](https://github.com/hsarri11/ruta-de-carga/releases/latest).
+Al compilar en local, los mismos archivos salen en `dist/` (web y APK) y `dist-desktop/` (Windows).
+
+- **Windows:** `Ruta-de-Carga-Portable-<versión>.exe` (sin instalar) o `Ruta-de-Carga-Instalador-<versión>.exe`.
+- **Android:** `ruta-de-carga.apk` (ábrelo en el móvil; Android pedirá permitir instalar apps de ese origen). Funciona sin conexión.
+- **Cualquier navegador (PC o móvil):** `ruta-de-carga.html`, sin instalar nada.
 - **En local:** sirve la carpeta (`python -m http.server 8874`) y entra en http://localhost:8874.
 - **Colgarla en internet gratis:** sube la carpeta a un repositorio de GitHub y activa GitHub Pages (sirve `index.html`).
   Alojada en https es instalable como app (PWA) desde Chrome o Edge, en PC y en móvil, y funciona sin conexión.
