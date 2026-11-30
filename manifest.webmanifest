@@ -1,6 +1,6 @@
 {
-  "name": "Ruta de Carga",
-  "short_name": "Ruta de Carga",
+  "name": "Hauling SC",
+  "short_name": "Hauling SC",
   "description": "Planificador de rutas de hauling para Star Citizen",
   "lang": "es",
   "start_url": "./",

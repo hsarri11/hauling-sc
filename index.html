@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ruta de Carga</title>
+<title>Hauling SC</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0e141a">
 <link rel="manifest" href="manifest.webmanifest">
@@ -106,6 +106,13 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .mbar button { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); }
 @media (min-width: 640px) { .mbar { display: none; } }
 @media (max-width: 639px) { .wrap { padding-block-end: 96px; } }
+/* Aviso de versión nueva (solo app de escritorio y APK) */
+.update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; padding: 10px 14px; border-radius: 6px; background: var(--ink); color: var(--bg); font-size: .92rem; }
+.update > span:first-child { flex: 1 1 220px; min-width: 0; }
+.update b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.update .acts { display: flex; gap: 10px; }
+.update button, .update a.btn { display: inline-flex; align-items: center; justify-content: center; background: var(--amber); border: 1px solid var(--amber); color: var(--amber-ink); text-decoration: none; font: 600 .85rem/1 var(--display); letter-spacing: .06em; text-transform: uppercase; padding: 10px 14px; border-radius: 4px; }
+@media (pointer: coarse) { .update a.btn { min-height: 44px; } }
 /* Resultado */
 /* El resultado se adapta al ancho de su columna, no al de la pantalla (clave en plegables) */
 #result { container-type: inline-size; display: grid; gap: 14px; }
@@ -157,9 +164,10 @@ footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
 <body>
 <div class="stripe" aria-hidden="true"></div>
 <div class="wrap">
+  <div class="update" id="update" role="status" hidden></div>
   <header>
     <div>
-      <h1>Ruta de <span>Carga</span></h1>
+      <h1>Hauling <span>SC</span></h1>
       <p class="tag">El orden más corto para recoger en todas tus paradas y entregar en destino. Stanton, Pyro y Nyx.</p>
     </div>
     <div class="src" id="src"></div>

@@ -249,7 +249,7 @@
 
   function routeText() {
     const b = lastPlan.best;
-    const lines = ['Ruta de carga (la más corta)'];
+    const lines = ['Hauling SC · ruta más corta'];
     b.stops.forEach((loc, n) => {
       const role = n === 0 ? 'Origen' : n === b.stops.length - 1 ? 'Entrega' : state.done.has(loc) ? 'Recogida ✓' : 'Recogida';
       lines.push(`${n + 1}. ${name(loc)} (${where(D.locations[loc])}) · ${role}`);
@@ -368,6 +368,47 @@
   });
   renderForm();
   renderResult();
+
+  // ---------- Actualizaciones ----------
+  // Escritorio instalado: se descarga sola (electron-updater, en electron/main.cjs) y aquí solo se muestra el estado.
+  // Portable y APK: no pueden reemplazarse a sí mismos, así que se avisa con un enlace de descarga.
+  // En la web no hace falta: siempre se carga la última versión.
+  const RELEASES = 'https://api.github.com/repos/hsarri11/hauling-sc/releases/latest';
+  const newer = (a, b) => {
+    const x = a.split('.').map(Number), y = b.split('.').map(Number);
+    for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+    return false;
+  };
+  function showUpdate(u) {
+    const bar = $('update');
+    const v = u && esc(u.version);
+    if (u && u.state === 'downloading') {
+      bar.innerHTML = `<span>Descargando la versión <b>${v}</b>… ${u.percent || 0} %</span>`;
+    } else if (u && u.state === 'ready') {
+      bar.innerHTML = `<span>La versión <b>${v}</b> está lista. Si no reinicias ahora, se instalará al cerrar la app.</span><span class="acts"><button type="button" id="upd-install">Reiniciar y actualizar</button></span>`;
+      $('upd-install').addEventListener('click', (e) => { e.target.disabled = true; e.target.textContent = 'Reiniciando…'; window.haulingDesktop.installUpdate(); });
+    } else if (u && u.state === 'manual') {
+      bar.innerHTML = `<span>Hay una versión nueva: <b>${v}</b>.</span><span class="acts"><a class="btn" href="${esc(u.url)}" target="_blank" rel="noopener">Descargar</a></span>`;
+    } else {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+  }
+  async function checkApk() {
+    try {
+      const r = await fetch(RELEASES, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!r.ok) return;
+      const rel = await r.json();
+      const v = String(rel.tag_name || '').replace(/^v/, '');
+      const apk = (rel.assets || []).find((a) => a.name.endsWith('.apk'));
+      if (v && newer(v, globalThis.APP_VERSION || '0.0.0')) {
+        showUpdate({ state: 'manual', version: v, url: apk ? apk.browser_download_url : rel.html_url });
+      }
+    } catch (e) { /* sin conexión: se comprobará la próxima vez */ }
+  }
+  if (window.haulingDesktop) window.haulingDesktop.onUpdate(showUpdate);
+  else if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) checkApk();
 
   // Web instalable y sin conexión (PWA). No aplica dentro de la app Android ni sin manifiesto.
   const canSW = location.protocol === 'https:' || location.hostname === 'localhost';

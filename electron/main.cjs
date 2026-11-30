@@ -1,12 +1,19 @@
 // Proceso principal de la versión de escritorio (Electron).
-// Abre la misma página que usan la web y el APK (www/index.html, generada por tools/bundle.mjs).
-const { app, BrowserWindow, Menu, shell } = require('electron');
+// Abre la misma página que usan la web y el APK (www/index.html, generada por tools/bundle.mjs)
+// y, al arrancar, busca versiones nuevas en el repo público de descargas (hsarri11/hauling-sc).
+const { app, BrowserWindow, Menu, shell, ipcMain, net } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
+
+const RELEASES_API = 'https://api.github.com/repos/hsarri11/hauling-sc/releases/latest';
+// electron-builder define esta variable al lanzar el .exe portable, que no puede actualizarse a sí mismo.
+const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
 
 // Una sola ventana: si se abre otra vez, se trae al frente la que ya está abierta.
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let win = null;
+let updateState = null; // último estado, por si la página lo pide después de que ocurra
 const isWeb = (url) => /^https?:\/\//i.test(url);
 
 function createWindow() {
@@ -15,11 +22,12 @@ function createWindow() {
     height: 860,
     minWidth: 340,
     minHeight: 520,
-    title: 'Ruta de Carga',
+    title: 'Hauling SC',
     backgroundColor: '#0e141a',
     icon: path.join(__dirname, '..', 'icons', 'icon-512.png'),
     show: false,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -43,6 +51,50 @@ function createWindow() {
   win.on('closed', () => { win = null; });
 }
 
+// ---------- Actualizaciones ----------
+function setUpdate(state) {
+  updateState = state;
+  if (win) win.webContents.send('update', state);
+}
+
+const newer = (a, b) => {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};
+
+// Versión instalada: descarga en segundo plano solo lo que cambia y se instala al cerrar
+// (o al pulsar «Reiniciar y actualizar»).
+function startAutoUpdate() {
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  let version = '';
+  autoUpdater.on('update-available', (info) => { version = info.version; setUpdate({ state: 'downloading', version, percent: 0 }); });
+  autoUpdater.on('download-progress', (p) => setUpdate({ state: 'downloading', version, percent: Math.round(p.percent) }));
+  autoUpdater.on('update-downloaded', (info) => setUpdate({ state: 'ready', version: info.version }));
+  autoUpdater.on('error', (err) => {
+    console.error('[actualizaciones]', err && err.message);
+    if (updateState && updateState.state === 'downloading') setUpdate(null); // sin conexión o fallo: se reintenta al próximo arranque
+  });
+  autoUpdater.checkForUpdates().catch(() => {});
+}
+
+// Portable: solo avisa y enlaza a la página de descargas.
+async function checkPortable() {
+  try {
+    const res = await net.fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Hauling-SC' } });
+    if (!res.ok) return;
+    const rel = await res.json();
+    const version = String(rel.tag_name || '').replace(/^v/, '');
+    if (version && newer(version, app.getVersion())) setUpdate({ state: 'manual', version, url: rel.html_url });
+  } catch (e) { /* sin conexión: se comprobará la próxima vez */ }
+}
+
+ipcMain.handle('update:get', () => updateState);
+ipcMain.on('update:install', () => {
+  if (updateState && updateState.state === 'ready') autoUpdater.quitAndInstall(true, true); // instala sin preguntas y vuelve a abrir
+});
+
 app.on('second-instance', () => {
   if (!win) return;
   if (win.isMinimized()) win.restore();
@@ -52,6 +104,10 @@ app.on('second-instance', () => {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null); // sin barra de menús: la app es una sola pantalla
   createWindow();
+  if (app.isPackaged) {
+    if (isPortable) checkPortable();
+    else startAutoUpdate();
+  }
 });
 
 app.on('window-all-closed', () => app.quit());
