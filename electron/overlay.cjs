@@ -2,10 +2,11 @@
 //
 // Es una ventana aparte (no se inyecta nada en el juego): transparente, siempre encima, sin foco y
 // sin capturar el ratón. Se ve con el juego en «Ventana sin bordes»; en pantalla completa exclusiva no.
-// La tecla global solo está registrada mientras la ventana se muestra.
-const { app, BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
+// La tecla solo se escucha mientras la ventana se muestra (ver electron/keyboard.cjs).
+const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createKeyboard } = require('./keyboard.cjs');
 
 const W = 440;
 const H = 118;
@@ -34,7 +35,7 @@ function setupOverlay(getMainWindow) {
 
   let win = null;
   let info = null; // lo último que ha mandado la app: próxima parada, ruta completada o nada
-  let registered = null;
+  let keyboard = null; // se crea al mostrar la ventana por primera vez
   let error = '';
   let keepOnTop = null;
 
@@ -85,17 +86,21 @@ function setupOverlay(getMainWindow) {
   }
 
   function registerKey() {
-    unregisterKey();
-    const ok = globalShortcut.register(hotkey().id, () => {
-      const main = getMainWindow();
-      if (main) main.webContents.send('overlay:advance');
-    });
-    registered = ok ? hotkey().id : null;
-    error = ok ? '' : `No se puede usar «${hotkey().short}»: otro programa la tiene reservada. Elige otra tecla.`;
+    const main = getMainWindow();
+    let ok = false;
+    try {
+      if (main && !keyboard) keyboard = createKeyboard(main);
+      ok = Boolean(keyboard) && keyboard.listen(hotkey().id, () => {
+        const m = getMainWindow();
+        if (m) m.webContents.send('overlay:advance');
+      });
+    } catch (e) {
+      console.error('[teclado]', e && e.message);
+    }
+    error = ok ? '' : `No se ha podido activar la tecla «${hotkey().short}». Cierra y vuelve a abrir la app.`;
   }
   function unregisterKey() {
-    if (registered) globalShortcut.unregister(registered);
-    registered = null;
+    if (keyboard) keyboard.stop();
   }
 
   function apply() {

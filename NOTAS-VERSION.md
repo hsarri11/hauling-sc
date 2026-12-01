@@ -1,11 +1,10 @@
 ## Novedades
 
-- **Ventana sobre el juego (Windows):** muestra la próxima parada y la distancia hasta ella encima de Star Citizen, con el fondo transparente al 65 %.
-  - Ábrela desde la app con «Mostrar en el juego».
-  - Pon el juego en **Ventana sin bordes** (Borderless); en pantalla completa exclusiva no se ve.
-  - Pulsa **Bloq Despl** (o la tecla que elijas) al terminar una recogida: destello verde, se marca en la app y pasa a la siguiente parada. En la entrega muestra «Ruta completada».
-  - No captura el ratón ni quita el foco al juego, y no se mete dentro del juego.
-  - Puedes elegir tecla (Bloq Despl, F13, F14 o Ctrl+Alt+Mayús+N), posición y pantalla.
+- **Arreglado: la tecla de la ventana sobre el juego no funcionaba con Star Citizen en primer plano.**
+  El juego desactiva los atajos globales de Windows mientras tiene el foco. Ahora la app lee la tecla de otra forma
+  (Raw Input): funciona con el juego delante, en ventana, sin bordes o pantalla completa, sin tocar el juego.
+- La ventana superpuesta solo se ve con el juego en **Ventana sin bordes** (Borderless); en pantalla completa exclusiva
+  la tecla sigue marcando las paradas, pero el juego no deja dibujar nada encima.
 
 ## Qué descargar
 
@@ -16,4 +15,4 @@
 | `hauling-sc.apk` | **Android.** Avisa cuando hay versión nueva. |
 | `hauling-sc.html` | **Cualquier navegador**, en PC o móvil. |
 
-Si tienes instalada la 1.3.0, esta versión se descarga sola al abrir la app.
+Si tienes instalada la 1.3.0 o la 1.4.0, esta versión se descarga sola al abrir la app.

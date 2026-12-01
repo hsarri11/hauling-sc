@@ -1,7 +1,7 @@
 {
   "name": "hauling-sc",
   "productName": "Hauling SC",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "Planificador de rutas de hauling para Star Citizen",
   "author": "Hauling SC",
@@ -23,7 +23,8 @@
     "electron-builder": "^26.18.0"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "koffi": "^2.16.4"
   },
   "build": {
     "appId": "com.rutadecarga.app",
@@ -36,7 +37,9 @@
       "electron/**",
       "www/**",
       "icons/icon-512.png",
-      "package.json"
+      "package.json",
+      "!**/node_modules/koffi/src/**",
+      "!**/node_modules/koffi/build/koffi/!(win32_x64)/**"
     ],
     "publish": [
       {
