@@ -1,7 +1,7 @@
 # Hauling SC
 
 Planificador de rutas de hauling para Star Citizen. Indicas el origen, las paradas de recogida y el destino,
-y calcula el orden más corto (el que menos combustible cuántico gasta con cualquier nave) en Stanton, Pyro y Nyx.
+y calcula el orden más corto en Stanton, Pyro y Nyx.
 
 ## Descargar
 
@@ -20,4 +20,4 @@ En Android hay que permitir instalar apps de ese origen.
 Este repositorio solo contiene las descargas.
 
 ---
-Herramienta de fans, sin relación con Cloud Imperium Games. Star Citizen® es una marca de Cloud Imperium Rights LLC.
+Herramienta de fans, sin relación con Cloud Imperium Games. Star Citizen®.
