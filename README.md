@@ -94,10 +94,9 @@ Código de escritorio:
 | `electron/overlay.cjs` | Ventana sobre el juego: transparente, siempre encima, sin foco; posición, modo mover y configuración (`overlay.json` en la carpeta de datos) |
 | `electron/overlay.html` | Lo que se ve en esa ventana (próxima parada, destello verde, modo mover) |
 | `electron/keyboard.cjs` | Lee las teclas con Raw Input en modo «sink» (vía `koffi`): funciona con el juego en primer plano, donde los atajos globales de Windows no llegan. También graba teclas y combinaciones nuevas |
-| `electron/focus.cjs` | «Ir y volver al juego»: trae la app al frente y devuelve el foco a la ventana anterior (AttachThreadInput, sin enviar teclas) |
+| `electron/focus.cjs` | «Ir y volver al juego»: trae la app al frente y devuelve el foco a la ventana anterior, sin enviar teclas. Las llamadas que esperan al juego van en un hilo aparte (`koffi` `.async`) para que la app no se congele |
 | `electron/preload.cjs`, `overlay-preload.cjs` | Puentes seguros entre las páginas y el proceso principal |
-
-| `electron/log.cjs` | Registro de diagnóstico (`diagnostico.log` en la carpeta de datos): arranque, cambios de ventana con su duración, errores |
+| `electron/log.cjs` | Registro de diagnóstico (`diagnostico.log` en la carpeta de datos): arranque, cada cambio de ventana con cuánto estuvo parada la app, bloqueos del proceso principal y errores |
 
 Variables para pruebas:
 - `HAULING_USER_DATA`: otra carpeta de datos, sin tocar la de la app instalada.

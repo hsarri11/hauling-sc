@@ -5,7 +5,7 @@ const { app, BrowserWindow, Menu, shell, ipcMain, net } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const { setupOverlay } = require('./overlay.cjs');
-const { log, logPath } = require('./log.cjs');
+const { log, logPath, watchBlocks } = require('./log.cjs');
 
 // Para pruebas y desarrollo: carpeta de datos alternativa, sin tocar la de la app instalada.
 if (process.env.HAULING_USER_DATA) app.setPath('userData', process.env.HAULING_USER_DATA);
@@ -118,6 +118,7 @@ app.on('second-instance', () => {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null); // sin barra de menús: la app es una sola pantalla
   log(`arranque: Hauling SC ${app.getVersion()} · ${isPortable ? 'portable' : app.isPackaged ? 'instalada' : 'desarrollo'} · Windows ${process.getSystemVersion()}`);
+  watchBlocks();
   createWindow();
   overlay = setupOverlay(() => win);
   overlay.start();

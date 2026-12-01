@@ -21,4 +21,14 @@ function log(...parts) {
 
 const logPath = () => file || path.join(app.getPath('userData'), 'diagnostico.log');
 
-module.exports = { log, logPath };
+// Apunta cuándo el proceso principal se queda bloqueado (la app no responde a teclas ni clics).
+function watchBlocks(limitMs = 250) {
+  let expected = Date.now() + 100;
+  setInterval(() => {
+    const late = Date.now() - expected;
+    if (late > limitMs) log(`bloqueo: el proceso principal no respondió durante ${late + 100} ms`);
+    expected = Date.now() + 100;
+  }, 100).unref();
+}
+
+module.exports = { log, logPath, watchBlocks };

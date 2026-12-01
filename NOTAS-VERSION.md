@@ -1,10 +1,8 @@
 ## Novedades
 
-- **Mis rutas.** Nuevo botón arriba: guarda la ruta con un nombre, vuelve a cargarla cuando quieras, cópiala como código o bórrala. Se guardan en cada dispositivo.
-- **Compartir rutas entre apps.** «Copiar ruta» añade al final un código (`HSC1:…`). Quien lo reciba pega el mensaje de Discord entero, o solo el código, en «Mis rutas → Cargar una ruta compartida» y la ruta se carga en su app, sea Windows, móvil o web.
-- **Ir y volver más estable.** Las pulsaciones muy seguidas se ignoran para que la app y el juego no se peleen por el foco, y la app se pone delante de la forma menos intrusiva posible. Además, la app ya no puede quedarse con una tecla «pulsada» tras un cambio de ventana, y cerrar el menú de ajustes sale del modo mover.
-- **Registro de diagnóstico (Windows).** Si algo va lento, en Ajustes → «Abrir el registro de diagnóstico» tienes el archivo para pasármelo.
-- Las ✕ de las paradas ya están centradas.
+- **«Ir y volver» ya no deja la app parada.** Al cambiar de ventana, Windows espera a que el juego responda, y Star Citizen solo responde una vez por fotograma: la app se quedaba congelada 100-200 ms en cada cambio (más con el juego cargado) y las pulsaciones se acumulaban y se ejecutaban después, una detrás de otra. Ahora esa espera se hace en segundo plano: la app se queda parada como mucho unos 20 ms y volver al juego tarda unos 30 ms.
+- **Pulsaciones seguidas sin sorpresas.** Mientras se está cambiando de ventana, las pulsaciones nuevas se descartan en vez de quedarse en cola.
+- **Registro de diagnóstico más completo.** Cada cambio apunta cuánto tiempo estuvo parada la app, y se anota cualquier bloqueo de más de un tercio de segundo.
 
 ## Qué descargar
 
