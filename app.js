@@ -463,20 +463,54 @@
       sel.innerHTML = items.map((o) => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('');
       sel.value = String(value);
     };
+    const KEY_HINT = $('ov-key-hint').textContent;
+    let recording = false;
     const render = () => {
-      fill($('ov-key'), cfg.hotkeys, cfg.hotkey);
-      fill($('ov-pos'), cfg.positions, cfg.position);
+      $('ov-key').textContent = recording ? 'Pulsa la tecla o combinación…' : cfg.hotkey;
+      $('ov-key').classList.toggle('rec', recording);
+      $('ov-key-rec').disabled = recording;
+      $('ov-key-reset').disabled = recording;
+      $('ov-key-hint').textContent = recording ? 'Pulsa ahora la tecla o combinación que quieras usar. Esc cancela.' : KEY_HINT;
+      const custom = cfg.position === 'custom';
+      fill($('ov-pos'), custom ? [...cfg.positions, { id: 'custom', label: 'Personalizada' }] : cfg.positions, cfg.position);
+      if (document.activeElement !== $('ov-x')) $('ov-x').value = cfg.x;
+      if (document.activeElement !== $('ov-y')) $('ov-y').value = cfg.y;
+      $('ov-move').textContent = cfg.moving ? 'Listo' : 'Mover con el ratón';
+      $('ov-move').setAttribute('aria-pressed', String(cfg.moving));
       fill($('ov-disp'), cfg.displays, cfg.display);
-      $('ov-disp-wrap').hidden = cfg.displays.length < 2;
+      $('ov-disp-wrap').hidden = cfg.displays.length < 2 || custom;
       $('ov-toggle').textContent = cfg.visible ? 'Ocultar del juego' : 'Mostrar en el juego';
       $('ov-toggle').setAttribute('aria-pressed', String(cfg.visible));
       showErr('ov-err', cfg.error);
     };
     const set = async (change) => { cfg = await desk.overlay.setConfig(change); render(); syncOverlay(); };
     $('ov-toggle').addEventListener('click', () => set({ visible: !cfg.visible }));
-    $('ov-key').addEventListener('change', (e) => set({ hotkey: e.target.value }));
-    $('ov-pos').addEventListener('change', (e) => set({ position: e.target.value }));
+    $('ov-pos').addEventListener('change', (e) => { if (e.target.value !== 'custom') set({ position: e.target.value }); });
     $('ov-disp').addEventListener('change', (e) => set({ display: Number(e.target.value) }));
+    const setXY = () => {
+      const x = $('ov-x').value, y = $('ov-y').value;
+      if (x !== '' && y !== '') set({ x: Math.round(Number(x)), y: Math.round(Number(y)) });
+    };
+    $('ov-x').addEventListener('change', setXY);
+    $('ov-y').addEventListener('change', setXY);
+    $('ov-move').addEventListener('click', async () => { cfg = await desk.overlay.move(!cfg.moving); render(); });
+    desk.overlay.onConfig((c) => { cfg = c; render(); }); // al arrastrar la ventana se actualizan X e Y
+
+    // Grabar tecla: la captura la app con el mismo lector que la detecta en el juego.
+    $('ov-key-rec').addEventListener('click', async () => {
+      if (recording) return;
+      recording = true;
+      document.activeElement.blur(); // que Espacio o Intro no vuelvan a pulsar el botón
+      render();
+      cfg = await desk.overlay.recordKey();
+      recording = false;
+      render();
+    });
+    $('ov-key-reset').addEventListener('click', () => set({ resetKey: true }));
+    // Mientras se graba, las teclas no hacen nada en la página
+    for (const type of ['keydown', 'keyup']) {
+      document.addEventListener(type, (e) => { if (recording) { e.preventDefault(); e.stopPropagation(); } }, true);
+    }
 
     // Tecla pulsada en el juego: marca la próxima parada y la superposición hace el destello verde.
     desk.overlay.onAdvance(() => {

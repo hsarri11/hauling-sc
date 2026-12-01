@@ -1,10 +1,10 @@
 ## Novedades
 
-- **Arreglado: la tecla de la ventana sobre el juego no funcionaba con Star Citizen en primer plano.**
-  El juego desactiva los atajos globales de Windows mientras tiene el foco. Ahora la app lee la tecla de otra forma
-  (Raw Input): funciona con el juego delante, en ventana, sin bordes o pantalla completa, sin tocar el juego.
-- La ventana superpuesta solo se ve con el juego en **Ventana sin bordes** (Borderless); en pantalla completa exclusiva
-  la tecla sigue marcando las paradas, pero el juego no deja dibujar nada encima.
+Personalización de la ventana sobre el juego:
+
+- **Cualquier tecla o combinación.** Pulsa «Cambiar» y toca la tecla o combinación que quieras (por ejemplo Ctrl + Mayús + F o Num 1). Esc cancela. Solo cuenta la combinación exacta: si eliges Ctrl + F, la F sola no marca nada. «Volver a Bloq Despl» recupera la tecla de siempre.
+- **Posición exacta.** Pulsa «Mover con el ratón», arrastra la ventana a donde quieras y pulsa «Listo». También puedes escribir la posición en píxeles (X e Y).
+- **La configuración no se pierde.** Tecla, posición, pantalla y si la ventana estaba visible se guardan y se recuperan en cada arranque y tras cada actualización. Si un día desconectas la pantalla donde estaba, vuelve a una posición visible.
 
 ## Qué descargar
 
@@ -15,4 +15,4 @@
 | `hauling-sc.apk` | **Android.** Avisa cuando hay versión nueva. |
 | `hauling-sc.html` | **Cualquier navegador**, en PC o móvil. |
 
-Si tienes instalada la 1.3.0 o la 1.4.0, esta versión se descarga sola al abrir la app.
+Si tienes instalada una versión anterior, esta se descarga sola al abrir la app.

@@ -65,7 +65,7 @@ h2 { font: 600 .8rem/1 var(--display); letter-spacing: .14em; text-transform: up
 .stack { display: grid; gap: 16px; }
 label, .lbl { display: block; font: 500 .78rem/1.2 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
 .standalone body { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
-input[type="text"] {
+input[type="text"], input[type="number"] {
   width: 100%; font: 16px/1.3 var(--body); color: var(--ink); background: var(--bg); border: 1px solid var(--line);
   border-radius: 4px; padding: 9px 10px; min-width: 0;
 }
@@ -76,6 +76,15 @@ select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 @media (pointer: coarse) { select { min-height: 44px; } }
 .ovbox { border-top: 1px solid var(--line); padding-top: 16px; }
 .ovbox b { color: var(--ink); font-weight: 600; }
+.keyrow { align-items: stretch; }
+.keycap { flex: 1; min-width: 0; display: flex; align-items: center; font: 600 15px/1.2 var(--mono); padding: 8px 12px; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; background: var(--bg); color: var(--ink); overflow-wrap: anywhere; }
+.keycap.rec { border-color: var(--amber); color: var(--amber); font-family: var(--body); font-weight: 500; }
+.xy { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.xy label { margin: 0; }
+.xy input { flex: 1; width: 0; }
+.xy .hint { margin: 0; }
+#ov-move { width: 100%; }
+#ov-move[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); }
 .hint { font-size: .82rem; color: var(--muted); margin: 6px 0 0; }
 .hint.err { color: var(--warn); }
 .row { display: flex; gap: 8px; }
@@ -215,13 +224,24 @@ footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
         <p class="hint" style="margin:0">Muestra la próxima parada y su distancia encima de Star Citizen. La tecla funciona en cualquier modo de pantalla; la ventana solo se ve con el juego en <b>Ventana sin bordes</b> (Borderless), porque en pantalla completa exclusiva el juego no deja dibujar nada encima.</p>
         <button type="button" class="primary" id="ov-toggle" aria-pressed="false">Mostrar en el juego</button>
         <div>
-          <label for="ov-key">Tecla para marcar la parada como hecha</label>
-          <select id="ov-key"></select>
-          <p class="hint">Solo está activa mientras la ventana se muestra. Si ya la usas en el juego, elige otra.</p>
+          <span class="lbl" id="ov-key-l">Tecla para marcar la parada como hecha</span>
+          <div class="row keyrow">
+            <kbd class="keycap" id="ov-key" aria-labelledby="ov-key-l">Bloq Despl</kbd>
+            <button type="button" id="ov-key-rec">Cambiar</button>
+          </div>
+          <p class="hint" id="ov-key-hint">Cualquier tecla o combinación, por ejemplo Ctrl + Mayús + F. También le llega al juego: elige una que no uses en Star Citizen.</p>
+          <button type="button" class="link" id="ov-key-reset">Volver a Bloq Despl</button>
         </div>
         <div>
           <label for="ov-pos">Posición</label>
           <select id="ov-pos"></select>
+          <div class="xy">
+            <label for="ov-x">X</label><input type="number" id="ov-x" step="1" inputmode="numeric">
+            <label for="ov-y">Y</label><input type="number" id="ov-y" step="1" inputmode="numeric">
+            <span class="hint">px</span>
+          </div>
+          <button type="button" id="ov-move" aria-pressed="false">Mover con el ratón</button>
+          <p class="hint">Arrástrala o escribe la posición exacta. Se guarda y se mantiene cada vez que abres la app.</p>
         </div>
         <div id="ov-disp-wrap" hidden>
           <label for="ov-disp">Pantalla</label>

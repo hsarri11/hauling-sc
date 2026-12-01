@@ -30,7 +30,8 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
   text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .55);
 }
 .top { display: flex; justify-content: space-between; gap: 12px; font: 600 11px/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
-.key { color: var(--muted); letter-spacing: .06em; white-space: nowrap; }
+.top > span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.key { flex: none; color: var(--muted); letter-spacing: .06em; white-space: nowrap; }
 .row { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; min-width: 0; }
 .name { font: 600 22px/1.2 var(--display); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dist { font: 500 22px/1.2 var(--mono); color: var(--cyan); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -56,6 +57,13 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
   100% { opacity: 0; }
 }
 @keyframes tick { to { stroke-dashoffset: 0; } }
+
+/* Modo mover: toda la tarjeta se puede arrastrar con el ratón */
+.move { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 0 16px;
+  background: rgba(14, 20, 26, .72); color: var(--ink); font: 600 13px/1.4 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.move small { display: block; font: 500 12px/1.4 var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.card.moving { border: 2px dashed var(--amber); cursor: move; -webkit-app-region: drag; }
+.card.moving .move { display: grid; }
 </style>
 </head>
 <body>
@@ -67,6 +75,7 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
     <svg viewBox="0 0 40 40"><path d="M9 21 l7 7 L31 12"/></svg>
     <div><div class="t1" id="done-t1">Recogida completada</div><div class="t2" id="done-t2"></div></div>
   </div>
+  <div class="move" aria-hidden="true"><div>✥ Arrástrala a donde quieras<small>Cuando esté en su sitio, pulsa «Listo» en Hauling SC</small></div></div>
 </div>
 <script>
   const $ = (id) => document.getElementById(id);
@@ -98,6 +107,8 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
       $('key').textContent = `${key}: hecha`;
     }
   }
+
+  window.overlayApi.onMoveMode((on) => $('card').classList.toggle('moving', Boolean(on)));
 
   window.overlayApi.onShow(({ info, flash, key }) => {
     if (!flash) {

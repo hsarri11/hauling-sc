@@ -15,5 +15,8 @@ contextBridge.exposeInMainWorld('haulingDesktop', {
     setConfig: (change) => ipcRenderer.invoke('overlay:set-config', change),
     sendInfo: (info, flash) => ipcRenderer.send('overlay:info', { info, flash }),
     onAdvance(callback) { ipcRenderer.on('overlay:advance', () => callback()); },
+    recordKey: () => ipcRenderer.invoke('overlay:record-key'),
+    move: (on) => ipcRenderer.invoke('overlay:move', on),
+    onConfig(callback) { ipcRenderer.on('overlay:config', (_event, config) => callback(config)); },
   },
 });

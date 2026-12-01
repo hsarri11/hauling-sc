@@ -86,9 +86,18 @@ npm run escritorio   # abrir la app de escritorio sin empaquetar (para probar)
 npm run exe          # generar los dos .exe en dist-desktop/ sin publicarlos
 ```
 
-El código de escritorio está en `electron/main.cjs` (ventana, enlaces externos al navegador, una sola instancia,
-actualizaciones). Ahí se añadirán las funciones propias del PC (ventana encima del juego, atajos globales,
-lectura de `Game.log`...).
+Código de escritorio:
+
+| Archivo | Qué hace |
+|---|---|
+| `electron/main.cjs` | Ventana principal, enlaces externos al navegador, una sola instancia y actualizaciones |
+| `electron/overlay.cjs` | Ventana sobre el juego: transparente, siempre encima, sin foco; posición, modo mover y configuración (`overlay.json` en la carpeta de datos) |
+| `electron/overlay.html` | Lo que se ve en esa ventana (próxima parada, destello verde, modo mover) |
+| `electron/keyboard.cjs` | Lee la tecla con Raw Input en modo «sink» (vía `koffi`): funciona con el juego en primer plano, donde los atajos globales de Windows no llegan. También graba teclas y combinaciones nuevas |
+| `electron/preload.cjs`, `overlay-preload.cjs` | Puentes seguros entre las páginas y el proceso principal |
+
+Para probar sin tocar los datos de la app instalada, lánzala con otra carpeta de datos:
+`$env:HAULING_USER_DATA = "$env:TEMP\hauling-pruebas"; npx electron .`
 
 ## Generar el APK
 
