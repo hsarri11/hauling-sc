@@ -1,8 +1,10 @@
 ## Novedades
 
-- **Arreglado: la animación se quedaba enganchada al pulsar marcar y deshacer muy rápido.** Los destellos se pisaban entre sí, cortaban la animación y llegaban a mostrar un momento una parada antigua. Ahora, si pulsas varias veces seguidas, el color se mantiene, el texto pasa siempre a la última acción y se desvanece una sola vez al parar.
-- **Interfaz más despejada: menú de ajustes con engranaje.** Arriba a la derecha hay un ⚙ que abre un panel lateral con la ventana sobre el juego (teclas, posición, pantalla), «Cómo se calcula» y la versión. La pantalla principal queda solo con el planificador, la ruta y el mapa. Se cierra con Esc, con la ✕ o haciendo clic fuera.
-- En Windows, junto al engranaje queda un botón rápido **Mostrar en el juego / Ocultar del juego**.
+- **Mis rutas.** Nuevo botón arriba: guarda la ruta con un nombre, vuelve a cargarla cuando quieras, cópiala como código o bórrala. Se guardan en cada dispositivo.
+- **Compartir rutas entre apps.** «Copiar ruta» añade al final un código (`HSC1:…`). Quien lo reciba pega el mensaje de Discord entero, o solo el código, en «Mis rutas → Cargar una ruta compartida» y la ruta se carga en su app, sea Windows, móvil o web.
+- **Ir y volver más estable.** Las pulsaciones muy seguidas se ignoran para que la app y el juego no se peleen por el foco, y la app se pone delante de la forma menos intrusiva posible. Además, la app ya no puede quedarse con una tecla «pulsada» tras un cambio de ventana, y cerrar el menú de ajustes sale del modo mover.
+- **Registro de diagnóstico (Windows).** Si algo va lento, en Ajustes → «Abrir el registro de diagnóstico» tienes el archivo para pasármelo.
+- Las ✕ de las paradas ya están centradas.
 
 ## Qué descargar
 

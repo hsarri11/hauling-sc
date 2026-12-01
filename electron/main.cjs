@@ -5,6 +5,7 @@ const { app, BrowserWindow, Menu, shell, ipcMain, net } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const { setupOverlay } = require('./overlay.cjs');
+const { log, logPath } = require('./log.cjs');
 
 // Para pruebas y desarrollo: carpeta de datos alternativa, sin tocar la de la app instalada.
 if (process.env.HAULING_USER_DATA) app.setPath('userData', process.env.HAULING_USER_DATA);
@@ -40,7 +41,8 @@ function createWindow() {
       backgroundThrottling: false, // responde a la tecla de la superposición aunque esté minimizada
     },
   });
-  win.once('ready-to-show', () => win.show());
+  // HAULING_START_HIDDEN: solo para pruebas automáticas, sin que aparezca ninguna ventana en pantalla
+  win.once('ready-to-show', () => { if (!process.env.HAULING_START_HIDDEN) win.show(); });
 
   // Los enlaces externos se abren en el navegador del sistema; la ventana nunca sale de la app.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -84,7 +86,7 @@ function startAutoUpdate() {
   autoUpdater.on('download-progress', (p) => setUpdate({ state: 'downloading', version, percent: Math.round(p.percent) }));
   autoUpdater.on('update-downloaded', (info) => setUpdate({ state: 'ready', version: info.version }));
   autoUpdater.on('error', (err) => {
-    console.error('[actualizaciones]', err && err.message);
+    log('actualizaciones: error', err && err.message);
     if (updateState && updateState.state === 'downloading') setUpdate(null); // sin conexión o fallo: se reintenta al próximo arranque
   });
   autoUpdater.checkForUpdates().catch(() => {});
@@ -102,6 +104,7 @@ async function checkPortable() {
 }
 
 ipcMain.handle('update:get', () => updateState);
+ipcMain.on('app:open-log', () => { log('registro abierto desde los ajustes'); shell.showItemInFolder(logPath()); });
 ipcMain.on('update:install', () => {
   if (updateState && updateState.state === 'ready') autoUpdater.quitAndInstall(true, true); // instala sin preguntas y vuelve a abrir
 });
@@ -114,6 +117,7 @@ app.on('second-instance', () => {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null); // sin barra de menús: la app es una sola pantalla
+  log(`arranque: Hauling SC ${app.getVersion()} · ${isPortable ? 'portable' : app.isPackaged ? 'instalada' : 'desarrollo'} · Windows ${process.getSystemVersion()}`);
   createWindow();
   overlay = setupOverlay(() => win);
   overlay.start();

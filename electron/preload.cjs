@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('haulingDesktop', {
   installUpdate() {
     ipcRenderer.send('update:install');
   },
+  openLog() {
+    ipcRenderer.send('app:open-log');
+  },
   overlay: {
     getConfig: () => ipcRenderer.invoke('overlay:get-config'),
     setConfig: (change) => ipcRenderer.invoke('overlay:set-config', change),

@@ -9,6 +9,7 @@
 // Una tecla se guarda como { key, mods, label }: código virtual de Windows de la tecla principal,
 // modificadores que tienen que estar pulsados (exactamente esos) y el nombre para mostrar.
 const koffi = require('koffi');
+const { log } = require('./log.cjs');
 
 const user32 = koffi.load('user32.dll');
 const RAWINPUTDEVICE = koffi.struct('RAWINPUTDEVICE', {
@@ -72,9 +73,17 @@ function createKeyboard(win) {
 
   const register = (flags, hwndTarget) =>
     RegisterRawInputDevices({ usUsagePage: 1, usUsage: 6, dwFlags: flags, hwndTarget }, 1, koffi.sizeof(RAWINPUTDEVICE));
+  // Si una tecla se suelta justo durante un cambio de ventana, que no se quede «pulsada» para siempre
+  // (se ignoraría como repetición y parecería que la app no responde).
+  win.on('focus', () => down.clear());
+  win.on('blur', () => down.clear());
+
   const sync = () => {
     const need = Boolean(targets.length || recorder);
-    if (need && !registered) registered = register(RIDEV_INPUTSINK, hwnd);
+    if (need && !registered) {
+      registered = register(RIDEV_INPUTSINK, hwnd);
+      if (!registered) log('teclado: Windows no ha permitido registrar el teclado (Raw Input)');
+    }
     if (!need && registered) { register(RIDEV_REMOVE, 0n); registered = false; down.clear(); }
     return registered;
   };

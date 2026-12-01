@@ -97,8 +97,20 @@ Código de escritorio:
 | `electron/focus.cjs` | «Ir y volver al juego»: trae la app al frente y devuelve el foco a la ventana anterior (AttachThreadInput, sin enviar teclas) |
 | `electron/preload.cjs`, `overlay-preload.cjs` | Puentes seguros entre las páginas y el proceso principal |
 
-Para probar sin tocar los datos de la app instalada, lánzala con otra carpeta de datos:
+| `electron/log.cjs` | Registro de diagnóstico (`diagnostico.log` en la carpeta de datos): arranque, cambios de ventana con su duración, errores |
+
+Variables para pruebas:
+- `HAULING_USER_DATA`: otra carpeta de datos, sin tocar la de la app instalada.
+- `HAULING_START_HIDDEN=1`: la ventana principal no se muestra (pruebas automáticas sin que aparezca nada en pantalla).
+
 `$env:HAULING_USER_DATA = "$env:TEMP\hauling-pruebas"; npx electron .`
+
+## Compartir y guardar rutas
+
+- **Código de ruta** `HSC1:…` (app.js, `encodeRoute`/`decodeRoute`): JSON en base64url con `nombre|sistema` de cada parada,
+  así sigue valiendo aunque se regeneren los datos del juego. «Copiar ruta» lo añade al final del texto para Discord y
+  «Mis rutas → Cargar una ruta compartida» acepta el código solo o el mensaje entero.
+- **Mis rutas**: se guardan en `localStorage` (`hauling-sc-rutas-v1`) de cada dispositivo, hasta 200.
 
 ## Generar el APK
 

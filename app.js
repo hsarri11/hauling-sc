@@ -230,9 +230,10 @@
     out.innerHTML = `${tiles}
       <p class="progress" id="progress" aria-live="polite" hidden></p>
       <ol class="itin" aria-label="Itinerario">${rows.join('')}</ol>
-      <div class="actions"><button type="button" class="primary" id="copy">Copiar ruta</button><span class="hint" id="copy-msg" style="margin:0">Texto listo para pegar en Discord.</span></div>
+      <div class="actions"><button type="button" class="primary" id="copy">Copiar ruta</button><button type="button" id="save-route">Guardar</button><span class="hint" id="copy-msg" style="margin:0">Para Discord o para cargarla en otra app.</span></div>
       <textarea id="copy-txt" readonly hidden style="width:100%;min-height:140px;font:13px/1.4 var(--mono)"></textarea>`;
     $('copy').addEventListener('click', copyRoute);
+    $('save-route').addEventListener('click', () => openRoutes(true));
     renderProgress();
     updateBar();
     renderMaps(b);
@@ -359,6 +360,8 @@
       if (n < b.legs.length) lines.push(`   ↓ ${fmtDist(b.legs[n].km)}`);
     });
     lines.push(`Total: ${fmtDist(b.total.km)}`);
+    // Al pegar este mensaje en «Mis rutas» de otra app (Windows, móvil o web), la ruta se carga sola
+    lines.push('', `Para cargarla en Hauling SC: ${encodeRoute()}`);
     return lines.join('\n');
   }
   function copyRoute() {
@@ -510,6 +513,126 @@
   if (window.haulingDesktop) window.haulingDesktop.onUpdate(showUpdate);
   else if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) checkApk();
 
+  // ---------- Compartir y guardar rutas ----------
+  // Código de ruta: «HSC1:» + JSON en base64url con nombre|sistema de cada parada. Usa nombres y no índices
+  // para que siga valiendo cuando se actualizan los datos del juego. Funciona igual en Windows, móvil y web.
+  const SAVED_KEY = 'hauling-sc-rutas-v1';
+  const locKey = (i) => `${D.locations[i].n}|${D.locations[i].s}`;
+  const byKey = new Map(D.locations.map((l, i) => [`${l.n}|${l.s}`.toLowerCase(), i]));
+  const b64enc = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64dec = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
+  const routeData = () => (state.start === null || state.end === null ? null
+    : { o: locKey(state.start), s: state.stops.map(locKey), d: locKey(state.end) });
+  function encodeRoute(r = routeData()) { return r ? `HSC1:${b64enc(JSON.stringify(r))}` : ''; }
+  function decodeRoute(text) {
+    const m = /HSC1:([A-Za-z0-9_-]+)/.exec(text || '');
+    if (!m) return { error: 'No encuentro ningún código de ruta. Pega el código (empieza por HSC1:) o el mensaje de Discord entero.' };
+    let r;
+    try { r = JSON.parse(b64dec(m[1])); } catch { return { error: 'El código está incompleto o dañado. Cópialo otra vez entero.' }; }
+    const find = (k) => byKey.get(String(k || '').toLowerCase());
+    const start = find(r.o), end = find(r.d);
+    if (start === undefined || end === undefined) return { error: 'El origen o el destino de esa ruta no existen en esta versión de los datos.' };
+    const stops = [], missing = [];
+    for (const k of r.s || []) { const i = find(k); if (i === undefined) missing.push(String(k).split('|')[0]); else stops.push(i); }
+    return { start, end, stops: [...new Set(stops)].filter((i) => i !== start && i !== end).slice(0, R.MAX_STOPS), missing };
+  }
+  function applyRoute(r) {
+    Object.assign(state, { start: r.start, end: r.end, stops: r.stops, done: new Set() });
+    ['start', 'end', 'stop-in'].forEach((id) => $(id).classList.remove('bad'));
+    ['start-err', 'end-err', 'stop-err'].forEach((id) => showErr(id, ''));
+    changed();
+  }
+  const summary = (r) => {
+    const n = (k) => String(k).split('|')[0];
+    const c = (r.s || []).length;
+    return `${n(r.o)} → ${n(r.d)} · ${c ? `${c} recogida${c > 1 ? 's' : ''}` : 'directa'}`;
+  };
+  const loadSaved = () => { try { const a = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+  const storeSaved = (a) => { try { localStorage.setItem(SAVED_KEY, JSON.stringify(a)); return true; } catch { return false; } };
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+  }
+
+  const routesDlg = $('routes');
+  function renderSaved() {
+    const list = loadSaved();
+    $('saved-list').innerHTML = list.length
+      ? list.map((s) => `<li data-id="${esc(s.id)}"><div class="sv-name">${esc(s.name)}</div><div class="sv-sum">${esc(summary(s.route))}</div>
+          <div class="sv-acts"><button type="button" data-load="${esc(s.id)}">Cargar</button><button type="button" data-code="${esc(s.id)}">Copiar código</button><button type="button" class="ghost" data-del="${esc(s.id)}">Borrar</button></div>
+          <p class="hint sv-msg" hidden></p></li>`).join('')
+      : '<li class="sv-empty">Aún no tienes rutas guardadas. Planifica una y pulsa «Guardar».</li>';
+    const r = routeData();
+    $('save-box').hidden = !r;
+    $('save-none').hidden = Boolean(r);
+  }
+  function openRoutes(focusSave) {
+    renderSaved();
+    $('save-msg').textContent = '';
+    $('import-msg').textContent = '';
+    const r = routeData();
+    if (r) $('save-name').value = `${D.locations[state.start].n} → ${D.locations[state.end].n}`;
+    if (!routesDlg.open) routesDlg.showModal();
+    if (focusSave && r) { $('save-name').focus(); $('save-name').select(); }
+  }
+  $('open-routes').addEventListener('click', () => openRoutes(false));
+  $('close-routes').addEventListener('click', () => routesDlg.close());
+  routesDlg.addEventListener('click', (e) => {
+    if (e.target === routesDlg) {
+      const b = routesDlg.getBoundingClientRect();
+      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) routesDlg.close();
+      return;
+    }
+    const id = (a) => e.target.closest(`[${a}]`)?.getAttribute(a);
+    const li = e.target.closest('li[data-id]');
+    const msg = (t) => { const m = li && li.querySelector('.sv-msg'); if (m) { m.hidden = false; m.textContent = t; } };
+    const list = loadSaved();
+    const find = (x) => list.find((s) => s.id === x);
+    if (id('data-load')) {
+      const s = find(id('data-load'));
+      const r = s && decodeRoute(encodeRoute(s.route));
+      if (!r || r.error) { msg(r ? r.error : 'No se encuentra esa ruta.'); return; }
+      applyRoute(r);
+      if (r.missing.length) msg(`Cargada sin: ${r.missing.join(', ')} (ya no existen en los datos).`);
+      else routesDlg.close();
+    } else if (id('data-code')) {
+      const s = find(id('data-code'));
+      const code = s ? encodeRoute(s.route) : '';
+      copyText(code).then((ok) => msg(ok ? 'Código copiado. Pégalo en «Mis rutas» de otra app.' : `Copia este código: ${code}`));
+    } else if (id('data-del')) {
+      const x = id('data-del');
+      const acts = li.querySelector('.sv-acts');
+      acts.innerHTML = `<span class="hint" style="margin:0">¿Borrar esta ruta?</span><button type="button" class="danger" data-del-yes="${esc(x)}">Sí, borrar</button><button type="button" data-del-no="1">No</button>`;
+    } else if (id('data-del-yes')) {
+      storeSaved(list.filter((s) => s.id !== id('data-del-yes')));
+      renderSaved();
+    } else if (id('data-del-no')) {
+      renderSaved();
+    }
+  });
+  $('save-do').addEventListener('click', () => {
+    const r = routeData();
+    const nameTxt = $('save-name').value.trim().slice(0, 60);
+    if (!r) return;
+    if (!nameTxt) { $('save-msg').textContent = 'Ponle un nombre a la ruta.'; $('save-name').focus(); return; }
+    const list = loadSaved();
+    const same = list.find((s) => s.name.toLowerCase() === nameTxt.toLowerCase());
+    if (same) Object.assign(same, { route: r, saved: new Date().toISOString() });
+    else list.unshift({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: nameTxt, saved: new Date().toISOString(), route: r });
+    const ok = storeSaved(list.slice(0, 200));
+    $('save-msg').textContent = !ok ? 'No se ha podido guardar en este dispositivo.' : same ? `Actualizada «${nameTxt}».` : `Guardada «${nameTxt}».`;
+    renderSaved();
+  });
+  $('save-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('save-do').click(); } });
+  $('import-do').addEventListener('click', () => {
+    const r = decodeRoute($('import-txt').value);
+    if (r.error) { $('import-msg').textContent = r.error; return; }
+    applyRoute(r);
+    $('import-txt').value = '';
+    if (r.missing.length) $('import-msg').textContent = `Ruta cargada sin: ${r.missing.join(', ')} (no existen en esta versión de los datos).`;
+    else { $('import-msg').textContent = ''; routesDlg.close(); }
+  });
+  routesDlg.addEventListener('close', () => $('open-routes').focus());
+
   // ---------- Menú de ajustes (engranaje) ----------
   const settings = $('settings');
   $('open-settings').addEventListener('click', () => { if (!settings.open) settings.showModal(); });
@@ -567,6 +690,10 @@
     for (const id of ['ov-toggle', 'ov-quick']) $(id).addEventListener('click', () => set({ visible: !cfg.visible }));
     // Esc cancela la grabación de una tecla, no cierra el menú
     $('settings').addEventListener('cancel', (e) => { if (recording) e.preventDefault(); });
+    // Al cerrar el menú se sale del modo mover: si no, la ventana sobre el juego seguiría capturando el ratón
+    $('settings').addEventListener('close', async () => { if (cfg.moving) { cfg = await desk.overlay.move(false); render(); } });
+    $('open-log').hidden = false;
+    $('open-log').addEventListener('click', () => desk.openLog());
     $('ov-pos').addEventListener('change', (e) => { if (e.target.value !== 'custom') set({ position: e.target.value }); });
     $('ov-disp').addEventListener('change', (e) => set({ display: Number(e.target.value) }));
     const setXY = () => {

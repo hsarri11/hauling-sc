@@ -87,6 +87,21 @@ select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 .gear svg { width: 22px; height: 22px; fill: currentColor; transition: transform .3s ease; }
 .gear:hover svg { transform: rotate(45deg); }
 .quick { border-color: var(--amber); color: var(--amber); background: transparent; }
+.routes-btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; }
+.routes-btn svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+@media (max-width: 400px) { .routes-btn span { display: none; } .routes-btn { width: 44px; padding: 0; justify-content: center; } }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+textarea { width: 100%; min-width: 0; font: 14px/1.4 var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 9px 10px; resize: vertical; }
+textarea:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.saved { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.saved li { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); min-width: 0; }
+.saved .sv-name { font-weight: 600; overflow-wrap: anywhere; }
+.saved .sv-sum { font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+.saved .sv-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.saved .sv-acts button { padding: 8px 10px; font-size: .78rem; }
+.saved .sv-msg { margin: 0; }
+.saved .sv-empty { color: var(--muted); background: none; border-style: dashed; }
+button.danger { background: var(--warn); border-color: var(--warn); color: var(--panel); }
 .quick[aria-pressed="true"] { background: var(--amber); color: var(--amber-ink); }
 
 /* Panel lateral de ajustes */
@@ -119,6 +134,7 @@ dialog.drawer::backdrop { background: rgb(5 9 13 / .5); }
 .keyitem { display: grid; gap: 6px; }
 .keyname { font-size: .88rem; }
 button.ghost { padding: 4px 12px; font-size: 1rem; }
+.keyrow > button.ghost { display: inline-grid; place-items: center; width: 40px; padding: 0; font: 600 1rem/1 var(--body); }
 .xy { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 .xy label { margin: 0; }
 .xy input { flex: 1; width: 0; }
@@ -138,7 +154,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .stops li { display: flex; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 6px 6px 10px; min-width: 0; }
 .stops li span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .9rem; }
 .stops li small { color: var(--muted); }
-.stops li button { padding: 4px 9px; font-size: 1rem; line-height: 1; }
+/* Botones «✕» de las paradas: cuadrados y con la cruz centrada */
+.stops li button { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; font: 600 1rem/1 var(--body); }
 /* Buscador de ubicaciones: igual en PC (teclado) y en móvil (táctil) */
 .combo { position: relative; flex: 1; min-width: 0; }
 .menu { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; max-height: min(320px, 50vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--muted); border-radius: 4px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
@@ -226,6 +243,10 @@ footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
     </div>
     <div class="hdr-actions">
       <button type="button" class="quick" id="ov-quick" aria-pressed="false" hidden>Mostrar en el juego</button>
+      <button type="button" class="routes-btn" id="open-routes" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
+        <span>Mis rutas</span>
+      </button>
       <button type="button" class="gear" id="open-settings" aria-haspopup="dialog" aria-label="Ajustes" title="Ajustes">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
       </button>
@@ -279,6 +300,37 @@ footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
   <footer>Herramienta de fans, sin relación con Cloud Imperium Games. Star Citizen® es una marca de Cloud Imperium Rights LLC.</footer>
 </div>
 
+<!-- Mis rutas: guardar, cargar y compartir rutas entre apps -->
+<dialog class="drawer" id="routes" aria-labelledby="t-routes">
+  <div class="drawer-head">
+    <h2 id="t-routes">Mis rutas</h2>
+    <button type="button" class="close" id="close-routes" aria-label="Cerrar mis rutas">✕</button>
+  </div>
+  <div class="drawer-body">
+    <section class="stack">
+      <h3>Guardar la ruta actual</h3>
+      <div id="save-box" class="stack" style="gap:8px">
+        <label for="save-name" class="sr">Nombre de la ruta</label>
+        <div class="row"><input type="text" id="save-name" maxlength="60" autocomplete="off" placeholder="Nombre de la ruta"><button type="button" class="primary" id="save-do">Guardar</button></div>
+        <p class="hint" id="save-msg" role="status" style="margin:0"></p>
+      </div>
+      <p class="hint" id="save-none" style="margin:0">Planifica una ruta para poder guardarla.</p>
+    </section>
+    <section class="stack">
+      <h3>Cargar una ruta compartida</h3>
+      <label for="import-txt" class="hint" style="text-transform:none;letter-spacing:0;font:inherit;margin:0">Pega el código (empieza por <b>HSC1:</b>) o el mensaje de Discord entero que te hayan pasado.</label>
+      <textarea id="import-txt" rows="3" spellcheck="false" placeholder="HSC1:…"></textarea>
+      <button type="button" id="import-do">Cargar ruta</button>
+      <p class="hint" id="import-msg" role="status" style="margin:0"></p>
+    </section>
+    <section class="stack">
+      <h3>Rutas guardadas</h3>
+      <ul class="saved" id="saved-list"></ul>
+      <p class="hint" style="margin:0">Se guardan en este dispositivo. Para pasarlas a otro, usa «Copiar código».</p>
+    </section>
+  </div>
+</dialog>
+
 <!-- Ajustes: panel lateral que se abre con el engranaje -->
 <dialog class="drawer" id="settings" aria-labelledby="t-settings">
   <div class="drawer-head">
@@ -327,6 +379,7 @@ footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
       <section class="stack">
         <h3>Datos y versión</h3>
         <p class="src" id="src"></p>
+        <button type="button" class="link" id="open-log" hidden>Abrir el registro de diagnóstico</button>
       </section>
   </div>
 </dialog>
