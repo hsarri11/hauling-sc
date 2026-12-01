@@ -1,14 +1,8 @@
 ## Novedades
 
-Más control sin salir del juego:
-
-- **Ir y volver al juego.** Una tecla (por defecto **Pausa**) trae Hauling SC al frente y, pulsada otra vez, te devuelve al juego. Sin Alt+Tab. Funciona siempre, aunque la ventana superpuesta esté oculta.
-- **Deshacer.** Desmarca la última parada marcada (o la entrega), con un destello ámbar. Asígnale una tecla en la app.
-- **Ruta completa encima del juego.** Una tecla despliega la lista de todas las paradas con sus checks, la próxima resaltada y las distancias; pulsada otra vez se pliega. Asígnale una tecla en la app.
-- Todas las teclas se cambian con «Cambiar» y la app avisa si eliges una que ya usa otra función.
-- Arreglado: con dos o más pantallas, el nombre largo de la pantalla podía ensanchar el panel de ajustes.
-
-Todas las teclas funcionan con Star Citizen en primer plano y también le llegan al juego: elige teclas que no uses en él.
+- **Arreglado: la animación se quedaba enganchada al pulsar marcar y deshacer muy rápido.** Los destellos se pisaban entre sí, cortaban la animación y llegaban a mostrar un momento una parada antigua. Ahora, si pulsas varias veces seguidas, el color se mantiene, el texto pasa siempre a la última acción y se desvanece una sola vez al parar.
+- **Interfaz más despejada: menú de ajustes con engranaje.** Arriba a la derecha hay un ⚙ que abre un panel lateral con la ventana sobre el juego (teclas, posición, pantalla), «Cómo se calcula» y la versión. La pantalla principal queda solo con el planificador, la ruta y el mapa. Se cierra con Esc, con la ✕ o haciendo clic fuera.
+- En Windows, junto al engranaje queda un botón rápido **Mostrar en el juego / Ocultar del juego**.
 
 ## Qué descargar
 

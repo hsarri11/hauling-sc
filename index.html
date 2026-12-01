@@ -80,6 +80,37 @@ select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 @media (pointer: coarse) { select { min-height: 44px; } }
 .ovbox { border-top: 1px solid var(--line); padding-top: 16px; }
 .ovbox b { color: var(--ink); font-weight: 600; }
+
+/* Cabecera: botón rápido de la ventana sobre el juego (solo escritorio) y engranaje de ajustes */
+.hdr-actions { display: flex; align-items: center; gap: 10px; }
+.gear { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.gear svg { width: 22px; height: 22px; fill: currentColor; transition: transform .3s ease; }
+.gear:hover svg { transform: rotate(45deg); }
+.quick { border-color: var(--amber); color: var(--amber); background: transparent; }
+.quick[aria-pressed="true"] { background: var(--amber); color: var(--amber-ink); }
+
+/* Panel lateral de ajustes */
+dialog.drawer {
+  margin: 0 0 0 auto; padding: 0; border: 0; border-left: 1px solid var(--line);
+  width: min(440px, 100%); max-width: 100%; height: 100%; max-height: 100%;
+  background: var(--panel); color: var(--ink); overflow-y: auto; overscroll-behavior: contain;
+}
+dialog.drawer::backdrop { background: rgb(5 9 13 / .5); }
+.drawer-head {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 18px 12px; background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.drawer-head h2 { margin: 0; color: var(--ink); font-size: .95rem; }
+.drawer-head .close { width: 40px; height: 40px; padding: 0; font-size: 1rem; }
+.drawer-body { display: grid; gap: 28px; padding: 18px 18px calc(28px + env(safe-area-inset-bottom, 0px)); }
+.drawer-body > section:not([hidden]) + section { border-top: 1px solid var(--line); padding-top: 22px; }
+.drawer h3 { font: 600 .8rem/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.drawer .ovbox { border-top: 0; padding-top: 0; }
+.drawer .src { text-align: left; margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.drawer[open] { animation: drawer-in .2s ease-out; }
+  @keyframes drawer-in { from { transform: translateX(32px); opacity: 0; } }
+}
 .keyrow { align-items: stretch; }
 .keycap { flex: 1; min-width: 0; display: flex; align-items: center; font: 600 15px/1.2 var(--mono); padding: 8px 12px; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; background: var(--bg); color: var(--ink); overflow-wrap: anywhere; }
 .keycap.rec { border-color: var(--amber); color: var(--amber); font-family: var(--body); font-weight: 500; }
@@ -193,7 +224,12 @@ footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
       <h1>Hauling <span>SC</span></h1>
       <p class="tag">El orden más corto para recoger en todas tus paradas y entregar en destino. Stanton, Pyro y Nyx.</p>
     </div>
-    <div class="src" id="src"></div>
+    <div class="hdr-actions">
+      <button type="button" class="quick" id="ov-quick" aria-pressed="false" hidden>Mostrar en el juego</button>
+      <button type="button" class="gear" id="open-settings" aria-haspopup="dialog" aria-label="Ajustes" title="Ajustes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+      </button>
+    </div>
   </header>
 
   <div class="grid">
@@ -227,10 +263,32 @@ footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
       <p class="hint">La ruta más corta es la que menos combustible cuántico gasta, sea cual sea tu nave o tu motor.</p>
 
       <button type="button" id="reset" class="link">Vaciar planificador</button>
+    </section>
 
-      <div class="ovbox stack" id="ov-panel" hidden>
-        <h2>Ventana sobre el juego</h2>
-        <p class="hint" style="margin:0">Muestra la próxima parada y su distancia encima de Star Citizen. La tecla funciona en cualquier modo de pantalla; la ventana solo se ve con el juego en <b>Ventana sin bordes</b> (Borderless), porque en pantalla completa exclusiva el juego no deja dibujar nada encima.</p>
+    <section class="stack" aria-labelledby="t-route">
+      <div class="panel stack">
+        <h2 id="t-route">Ruta óptima</h2>
+        <div id="result"><p class="empty">Escribe el origen, añade las paradas de recogida y elige el destino. La ruta más corta aparecerá aquí.</p></div>
+      </div>
+      <div class="panel" id="maps-panel" hidden>
+        <h2>Mapa del sistema</h2>
+        <div class="maps" id="maps"></div>
+      </div>
+    </section>
+  </div>
+  <footer>Herramienta de fans, sin relación con Cloud Imperium Games. Star Citizen® es una marca de Cloud Imperium Rights LLC.</footer>
+</div>
+
+<!-- Ajustes: panel lateral que se abre con el engranaje -->
+<dialog class="drawer" id="settings" aria-labelledby="t-settings">
+  <div class="drawer-head">
+    <h2 id="t-settings">Ajustes</h2>
+    <button type="button" class="close" id="close-settings" aria-label="Cerrar ajustes">✕</button>
+  </div>
+  <div class="drawer-body">
+      <section class="ovbox stack" id="ov-panel" hidden>
+        <h3>Ventana sobre el juego</h3>
+        <p class="hint" style="margin:0">Muestra la próxima parada y su distancia encima de Star Citizen. Las teclas funcionan en cualquier modo de pantalla; la ventana solo se ve con el juego en <b>Ventana sin bordes</b> (Borderless), porque en pantalla completa exclusiva el juego no deja dibujar nada encima.</p>
         <button type="button" class="primary" id="ov-toggle" aria-pressed="false">Mostrar en el juego</button>
         <div>
           <span class="lbl">Teclas</span>
@@ -254,31 +312,24 @@ footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
           <select id="ov-disp"></select>
         </div>
         <p class="hint err" id="ov-err" hidden></p>
-      </div>
-    </section>
+      </section>
 
-    <section class="stack" aria-labelledby="t-route">
-      <div class="panel stack">
-        <h2 id="t-route">Ruta óptima</h2>
-        <div id="result"><p class="empty">Escribe el origen, añade las paradas de recogida y elige el destino. La ruta más corta aparecerá aquí.</p></div>
-      </div>
-      <div class="panel" id="maps-panel" hidden>
-        <h2>Mapa del sistema</h2>
-        <div class="maps" id="maps"></div>
-      </div>
-      <div class="panel how">
-        <h2>Cómo se calcula</h2>
+      <section class="how stack">
+        <h3>Cómo se calcula</h3>
         <ul>
           <li><b>Distancias</b> en línea recta de salto cuántico, con las coordenadas extraídas de los archivos del juego. Entre dos puntos de la misma superficie se usa el arco sobre el planeta o la luna.</li>
           <li><b>Orden óptimo</b> exacto (Held-Karp): prueba todas las combinaciones de paradas, hasta 15.</li>
           <li><b>Sin nave ni motor</b>: el combustible cuántico y el tiempo de viaje crecen con la distancia, así que la ruta más corta sirve para cualquier configuración.</li>
           <li><b>No se tiene en cuenta</b> que un planeta bloquee el salto (a veces hay que hacer un salto intermedio), el vuelo en atmósfera hasta los puestos de superficie ni las paradas para repostar.</li>
         </ul>
-      </div>
-    </section>
+      </section>
+
+      <section class="stack">
+        <h3>Datos y versión</h3>
+        <p class="src" id="src"></p>
+      </section>
   </div>
-  <footer>Herramienta de fans, sin relación con Cloud Imperium Games. Star Citizen® es una marca de Cloud Imperium Rights LLC.</footer>
-</div>
+</dialog>
 
 <div class="mbar" id="mbar" hidden><span id="mbar-txt"></span><button type="button" id="mbar-go">Ver ruta</button></div>
 <script src="data.js"></script>

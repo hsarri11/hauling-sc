@@ -74,7 +74,8 @@
 
   // ---------- Formulario ----------
   function fillLists() {
-    $('src').innerHTML = `Datos del juego: ${esc(D.source)}<br>${D.locations.length} ubicaciones · ${esc(D.generated)}`;
+    const ver = globalThis.APP_VERSION ? `Hauling SC ${esc(globalThis.APP_VERSION)}<br>` : '';
+    $('src').innerHTML = `${ver}Datos del juego: ${esc(D.source)}<br>${D.locations.length} ubicaciones · ${esc(D.generated)}`;
   }
   function showErr(id, msg) { const el = $(id); el.hidden = !msg; el.textContent = msg || ''; }
 
@@ -509,6 +510,18 @@
   if (window.haulingDesktop) window.haulingDesktop.onUpdate(showUpdate);
   else if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) checkApk();
 
+  // ---------- Menú de ajustes (engranaje) ----------
+  const settings = $('settings');
+  $('open-settings').addEventListener('click', () => { if (!settings.open) settings.showModal(); });
+  $('close-settings').addEventListener('click', () => settings.close());
+  // Clic fuera del panel (en el fondo oscuro) lo cierra
+  settings.addEventListener('click', (e) => {
+    if (e.target !== settings) return;
+    const r = settings.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) settings.close();
+  });
+  settings.addEventListener('close', () => $('open-settings').focus());
+
   // ---------- Ventana sobre el juego (solo escritorio) ----------
   if (desk && desk.overlay) initOverlay();
   async function initOverlay() {
@@ -543,12 +556,17 @@
       $('ov-move').setAttribute('aria-pressed', String(cfg.moving));
       fill($('ov-disp'), cfg.displays, cfg.display);
       $('ov-disp-wrap').hidden = cfg.displays.length < 2 || custom;
-      $('ov-toggle').textContent = cfg.visible ? 'Ocultar del juego' : 'Mostrar en el juego';
-      $('ov-toggle').setAttribute('aria-pressed', String(cfg.visible));
+      for (const id of ['ov-toggle', 'ov-quick']) {
+        $(id).textContent = cfg.visible ? 'Ocultar del juego' : 'Mostrar en el juego';
+        $(id).setAttribute('aria-pressed', String(cfg.visible));
+      }
       showErr('ov-err', cfg.error);
     };
     const set = async (change) => { cfg = await desk.overlay.setConfig(change); render(); syncOverlay(); };
-    $('ov-toggle').addEventListener('click', () => set({ visible: !cfg.visible }));
+    $('ov-quick').hidden = false; // atajo en la cabecera: lo que más se usa, fuera del menú
+    for (const id of ['ov-toggle', 'ov-quick']) $(id).addEventListener('click', () => set({ visible: !cfg.visible }));
+    // Esc cancela la grabación de una tecla, no cierra el menú
+    $('settings').addEventListener('cancel', (e) => { if (recording) e.preventDefault(); });
     $('ov-pos').addEventListener('change', (e) => { if (e.target.value !== 'custom') set({ position: e.target.value }); });
     $('ov-disp').addEventListener('change', (e) => set({ display: Number(e.target.value) }));
     const setXY = () => {

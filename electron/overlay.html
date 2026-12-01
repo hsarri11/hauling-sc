@@ -57,10 +57,13 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .hints { font: 500 11px/1.4 var(--body); color: var(--muted); }
 
 /* Destello al marcar (verde) o deshacer (ámbar) */
+/* El color aparece rápido, se mantiene mientras se siga pulsando y se desvanece al parar */
 .done {
   position: absolute; inset: 0; display: flex; align-items: center; gap: 14px; padding: 0 18px;
-  background: var(--done); color: #fff; opacity: 0; text-shadow: none;
+  background: var(--done); color: #fff; opacity: 0; transform: scale(.97); text-shadow: none;
+  transition: opacity .25s ease-out, transform .25s ease-out;
 }
+.card.flash .done { opacity: 1; transform: none; transition-duration: .1s; }
 .card.undo-flash .done { background: var(--undo); }
 .done svg { width: 40px; height: 40px; flex: none; }
 .done path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 34; stroke-dashoffset: 34; }
@@ -70,14 +73,7 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .done > div { min-width: 0; }
 .done .t1 { font: 600 12px/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; }
 .done .t2 { font: 600 20px/1.25 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card.flash .done { animation: flash 1.15s ease-out forwards; }
-.card.flash .done path { animation: tick .35s .12s ease-out forwards; }
-@keyframes flash {
-  0% { opacity: 0; transform: scale(.97); }
-  12% { opacity: 1; transform: scale(1); }
-  68% { opacity: 1; }
-  100% { opacity: 0; }
-}
+.done.draw path { animation: tick .35s .05s ease-out forwards; }
 @keyframes tick { to { stroke-dashoffset: 0; } }
 
 /* Modo mover: toda la tarjeta se puede arrastrar con el ratón */
@@ -108,8 +104,9 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 </div>
 <script>
   const $ = (id) => document.getElementById(id);
-  let busy = false;
-  let pending = null;
+  let busy = false; // hay un destello en pantalla
+  let latest = { info: null, keys: {} }; // lo último recibido: es lo único que se pinta
+  let flashTimers = [];
   let expanded = false;
 
   function paintCompact(info, keys) {
@@ -176,29 +173,36 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 
   window.overlayApi.onMoveMode((on) => $('card').classList.toggle('moving', Boolean(on)));
 
-  window.overlayApi.onShow(({ info, flash, keys, expanded: ex }) => {
-    expanded = Boolean(ex);
-    if (!flash) {
-      if (busy) pending = { info, keys };
-      else paint(info, keys);
-      return;
-    }
+  // Destello verde (marcar) o ámbar (deshacer). Si se pulsa varias veces seguidas, el color se queda,
+  // el texto pasa a la última acción y solo hay un temporizador vivo: nunca se pinta un dato viejo.
+  function flashNow(flash, info) {
     const card = $('card');
+    const layer = card.querySelector('.done');
+    flashTimers.forEach(clearTimeout);
+    flashTimers = [];
     const undo = flash === 'undo';
     card.classList.toggle('undo-flash', undo);
     $('done-t1').textContent = undo ? 'Marca deshecha'
       : info && info.kind === 'complete' ? 'Entrega completada' : 'Recogida completada';
     $('done-t2').textContent = (info && info.completed) || '';
-    card.classList.remove('flash');
-    void card.offsetWidth; // reinicia la animación si se pulsa dos veces seguidas
+    layer.classList.remove('draw');
+    void layer.offsetWidth; // vuelve a dibujar el icono en cada pulsación
+    layer.classList.add('draw');
     card.classList.add('flash');
     busy = true;
-    setTimeout(() => paint(info, keys), 450); // el contenido cambia mientras el color lo tapa
-    setTimeout(() => {
+    flashTimers.push(setTimeout(() => paint(latest.info, latest.keys), 300)); // cambia mientras el color lo tapa
+    flashTimers.push(setTimeout(() => {
       busy = false;
       card.classList.remove('flash');
-      if (pending) { paint(pending.info, pending.keys); pending = null; }
-    }, 1200);
+      paint(latest.info, latest.keys);
+    }, 850));
+  }
+
+  window.overlayApi.onShow(({ info, flash, keys, expanded: ex }) => {
+    expanded = Boolean(ex);
+    latest = { info, keys };
+    if (flash) flashNow(flash, info);
+    else if (!busy) paint(info, keys);
   });
 </script>
 </body>
