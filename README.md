@@ -93,7 +93,8 @@ Código de escritorio:
 | `electron/main.cjs` | Ventana principal, enlaces externos al navegador, una sola instancia y actualizaciones |
 | `electron/overlay.cjs` | Ventana sobre el juego: transparente, siempre encima, sin foco; posición, modo mover y configuración (`overlay.json` en la carpeta de datos) |
 | `electron/overlay.html` | Lo que se ve en esa ventana (próxima parada, destello verde, modo mover) |
-| `electron/keyboard.cjs` | Lee la tecla con Raw Input en modo «sink» (vía `koffi`): funciona con el juego en primer plano, donde los atajos globales de Windows no llegan. También graba teclas y combinaciones nuevas |
+| `electron/keyboard.cjs` | Lee las teclas con Raw Input en modo «sink» (vía `koffi`): funciona con el juego en primer plano, donde los atajos globales de Windows no llegan. También graba teclas y combinaciones nuevas |
+| `electron/focus.cjs` | «Ir y volver al juego»: trae la app al frente y devuelve el foco a la ventana anterior (AttachThreadInput, sin enviar teclas) |
 | `electron/preload.cjs`, `overlay-preload.cjs` | Puentes seguros entre las páginas y el proceso principal |
 
 Para probar sin tocar los datos de la app instalada, lánzala con otra carpeta de datos:

@@ -1,4 +1,5 @@
-// Puente de la ventana superpuesta: solo recibe lo que tiene que mostrar y si está en modo mover.
+// Puente de la ventana superpuesta: recibe lo que tiene que mostrar y el modo mover,
+// y avisa del alto que necesita la ruta completa.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('overlayApi', {
@@ -8,5 +9,8 @@ contextBridge.exposeInMainWorld('overlayApi', {
   },
   onMoveMode(callback) {
     ipcRenderer.on('overlay:move-mode', (_event, on) => callback(on));
+  },
+  reportHeight(height) {
+    ipcRenderer.send('overlay:height', height);
   },
 });

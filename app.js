@@ -286,12 +286,67 @@
     return null;
   }
 
+  // Lista de paradas para la vista «ruta completa» de la superposición.
+  function routeList(next) {
+    const b = lastPlan.best, n = b.stops.length;
+    return b.stops.map((loc, k) => {
+      const isEnd = k === n - 1;
+      return {
+        name: name(loc),
+        role: k === 0 ? 'Origen' : isEnd ? 'Entrega' : 'Recogida',
+        dist: k ? fmtDist(b.legs[k - 1].km) : '',
+        done: k === 0 || (isEnd ? routeDone : state.done.has(loc)),
+        current: Boolean(k > 0 && next && next.kind === 'next' && next.loc === loc),
+      };
+    });
+  }
+
+  // Envía a la superposición la próxima parada (y la ruta completa). pendingFlash: 'done', 'undo' o false.
   function syncOverlay() {
     if (!desk || !desk.overlay) return;
     const info = nextStop();
-    if (info && pendingFlash) info.completed = lastCompleted;
+    if (info) {
+      const b = lastPlan.best;
+      const pickups = b.stops.slice(1, -1);
+      const doneCount = pickups.filter((i) => state.done.has(i)).length;
+      info.route = routeList(info);
+      info.total = `${fmtDist(b.total.km)} · ${info.kind === 'complete' ? 'completada' : `${doneCount} de ${pickups.length} recogidas`}`;
+      if (pendingFlash) info.completed = lastCompleted;
+    }
     desk.overlay.sendInfo(info, pendingFlash);
     pendingFlash = false;
+  }
+
+  // Tecla «marcar»: la próxima parada queda hecha (destello verde).
+  function markNext() {
+    const next = nextStop();
+    if (!next || next.kind !== 'next') return;
+    lastCompleted = next.name;
+    pendingFlash = 'done';
+    if (next.role === 'Recogida') setDone(next.loc, true); // también envía la próxima parada
+    else { routeDone = true; syncOverlay(); }
+  }
+
+  // Tecla «deshacer»: desmarca la entrega o, si no, la última recogida hecha según el orden de la ruta (destello ámbar).
+  function undoLast() {
+    if (!lastPlan) return;
+    const b = lastPlan.best;
+    if (routeDone) {
+      routeDone = false;
+      lastCompleted = name(b.stops[b.stops.length - 1]);
+      pendingFlash = 'undo';
+      syncOverlay();
+      return;
+    }
+    const pickups = b.stops.slice(1, -1);
+    for (let k = pickups.length - 1; k >= 0; k--) {
+      if (state.done.has(pickups[k])) {
+        lastCompleted = name(pickups[k]);
+        pendingFlash = 'undo';
+        setDone(pickups[k], false);
+        return;
+      }
+    }
   }
 
   function routeText() {
@@ -464,13 +519,22 @@
       sel.value = String(value);
     };
     const KEY_HINT = $('ov-key-hint').textContent;
-    let recording = false;
-    const render = () => {
-      $('ov-key').textContent = recording ? 'Pulsa la tecla o combinación…' : cfg.hotkey;
-      $('ov-key').classList.toggle('rec', recording);
-      $('ov-key-rec').disabled = recording;
-      $('ov-key-reset').disabled = recording;
+    let recording = false; // id de la función cuya tecla se está grabando
+    const renderKeys = () => {
+      $('ov-keys').innerHTML = cfg.keys.map((k) => {
+        const rec = recording === k.id;
+        const cap = rec ? 'Pulsa la tecla o combinación…' : esc(k.key || 'Sin asignar');
+        const clear = !k.required && k.key
+          ? `<button type="button" class="ghost" data-clear="${k.id}" aria-label="Quitar la tecla de ${esc(k.label)}"${recording ? ' disabled' : ''}>×</button>` : '';
+        return `<div class="keyitem"><span class="keyname">${esc(k.label)}</span>
+          <div class="row keyrow"><kbd class="keycap${rec ? ' rec' : ''}${k.key ? '' : ' none'}">${cap}</kbd>
+          <button type="button" data-rec="${k.id}"${recording ? ' disabled' : ''}>${k.key ? 'Cambiar' : 'Asignar'}</button>${clear}</div></div>`;
+      }).join('');
+      $('ov-key-reset').disabled = Boolean(recording);
       $('ov-key-hint').textContent = recording ? 'Pulsa ahora la tecla o combinación que quieras usar. Esc cancela.' : KEY_HINT;
+    };
+    const render = () => {
+      renderKeys();
       const custom = cfg.position === 'custom';
       fill($('ov-pos'), custom ? [...cfg.positions, { id: 'custom', label: 'Personalizada' }] : cfg.positions, cfg.position);
       if (document.activeElement !== $('ov-x')) $('ov-x').value = cfg.x;
@@ -497,29 +561,28 @@
     desk.overlay.onConfig((c) => { cfg = c; render(); }); // al arrastrar la ventana se actualizan X e Y
 
     // Grabar tecla: la captura la app con el mismo lector que la detecta en el juego.
-    $('ov-key-rec').addEventListener('click', async () => {
-      if (recording) return;
-      recording = true;
+    $('ov-keys').addEventListener('click', async (e) => {
+      const rec = e.target.closest('[data-rec]');
+      const clear = e.target.closest('[data-clear]');
+      if (clear && !recording) { set({ clearKey: clear.dataset.clear }); return; }
+      if (!rec || recording) return;
+      recording = rec.dataset.rec;
       document.activeElement.blur(); // que Espacio o Intro no vuelvan a pulsar el botón
       render();
-      cfg = await desk.overlay.recordKey();
+      cfg = await desk.overlay.recordKey(recording);
       recording = false;
       render();
     });
-    $('ov-key-reset').addEventListener('click', () => set({ resetKey: true }));
+    $('ov-key-reset').addEventListener('click', () => set({ resetKeys: true }));
     // Mientras se graba, las teclas no hacen nada en la página
     for (const type of ['keydown', 'keyup']) {
       document.addEventListener(type, (e) => { if (recording) { e.preventDefault(); e.stopPropagation(); } }, true);
     }
 
-    // Tecla pulsada en el juego: marca la próxima parada y la superposición hace el destello verde.
-    desk.overlay.onAdvance(() => {
-      const next = nextStop();
-      if (!next || next.kind !== 'next') return;
-      lastCompleted = next.name;
-      pendingFlash = true;
-      if (next.role === 'Recogida') setDone(next.loc, true); // también envía la próxima parada
-      else { routeDone = true; syncOverlay(); }
+    // Teclas pulsadas en el juego (la de ir y volver y la de ruta completa las gestiona la app de escritorio)
+    desk.overlay.onAction((id) => {
+      if (id === 'mark') markNext();
+      else if (id === 'undo') undoLast();
     });
     render();
     syncOverlay();

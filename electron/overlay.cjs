@@ -1,23 +1,32 @@
-// Ventana superpuesta sobre Star Citizen: muestra la próxima parada y la distancia hasta ella.
+// Ventana superpuesta sobre Star Citizen: muestra la próxima parada y la distancia hasta ella,
+// y con una tecla se despliega la ruta completa.
 //
 // Es una ventana aparte (no se inyecta nada en el juego): transparente, siempre encima, sin foco y
 // sin capturar el ratón. Se ve con el juego en «Ventana sin bordes»; en pantalla completa exclusiva no.
-// La tecla solo se escucha mientras la ventana se muestra (ver electron/keyboard.cjs).
+// Las teclas se leen con Raw Input (electron/keyboard.cjs) y funcionan con el juego en primer plano.
 //
 // Configuración (userData/overlay.json), se conserva entre arranques y actualizaciones:
-//   visible, hotkey { key, mods, label }, position (preajuste o 'custom'), x, y, display
+//   visible, keys { mark, toggle, undo, route }, position (preajuste o 'custom'), x, y, display
 const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createKeyboard } = require('./keyboard.cjs');
+const { createFocusToggle } = require('./focus.cjs');
 
 const W = 440;
 const H = 118;
 const MARGIN = 24;
-const DEFAULT_KEY = { key: 0x91, mods: [], label: 'Bloq Despl' };
+const BLOQ_DESPL = { key: 0x91, mods: [], label: 'Bloq Despl' };
+// Funciones con tecla. «always»: funciona aunque la ventana superpuesta esté oculta.
+const KEY_FUNCS = [
+  { id: 'mark', label: 'Marcar la parada como hecha', default: BLOQ_DESPL, required: true },
+  { id: 'toggle', label: 'Ir a Hauling SC y volver al juego', default: { key: 0x13, mods: [], label: 'Pausa' }, always: true },
+  { id: 'undo', label: 'Deshacer la última marca', default: null },
+  { id: 'route', label: 'Mostrar u ocultar la ruta completa', default: null },
+];
 // Teclas de las versiones 1.4.0 y 1.4.1, para convertir configuraciones antiguas.
 const OLD_KEYS = {
-  Scrolllock: DEFAULT_KEY,
+  Scrolllock: BLOQ_DESPL,
   F13: { key: 0x7c, mods: [], label: 'F13' },
   F14: { key: 0x7d, mods: [], label: 'F14' },
   'Control+Alt+Shift+N': { key: 0x4e, mods: [0x10, 0x11, 0x12], label: 'Ctrl + Alt + Mayús + N' },
@@ -32,23 +41,33 @@ const POSITIONS = [
 ];
 
 const validKey = (k) => k && Number.isInteger(k.key) && k.key > 0 && k.key < 256 && Array.isArray(k.mods) && typeof k.label === 'string';
+const sameKey = (a, b) => a && b && a.key === b.key && a.mods.length === b.mods.length && a.mods.every((m) => b.mods.includes(m));
+const defaultKeys = () => Object.fromEntries(KEY_FUNCS.map((f) => [f.id, f.default]));
 
 function setupOverlay(getMainWindow) {
   const file = path.join(app.getPath('userData'), 'overlay.json');
-  const cfg = { visible: false, hotkey: DEFAULT_KEY, position: POSITIONS[0].id, x: null, y: null, display: null };
+  const cfg = { visible: false, keys: defaultKeys(), position: POSITIONS[0].id, x: null, y: null, display: null };
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    Object.assign(cfg, saved);
-    if (typeof saved.hotkey === 'string') cfg.hotkey = OLD_KEYS[saved.hotkey] || DEFAULT_KEY;
-    if (!validKey(cfg.hotkey)) cfg.hotkey = DEFAULT_KEY;
+    for (const k of ['visible', 'position', 'x', 'y', 'display']) if (k in saved) cfg[k] = saved[k];
+    if (saved.keys && typeof saved.keys === 'object') {
+      for (const f of KEY_FUNCS) if (f.id in saved.keys) cfg.keys[f.id] = validKey(saved.keys[f.id]) ? saved.keys[f.id] : null;
+    } else if (saved.hotkey) {
+      // Versiones 1.4.0–1.4.2: una sola tecla (la de marcar)
+      cfg.keys.mark = typeof saved.hotkey === 'string' ? OLD_KEYS[saved.hotkey] || BLOQ_DESPL : saved.hotkey;
+    }
+    if (!validKey(cfg.keys.mark)) cfg.keys.mark = BLOQ_DESPL;
   } catch { /* primera vez o archivo dañado: valores por defecto */ }
 
   let win = null;
-  let info = null; // lo último que ha mandado la app: próxima parada, ruta completada o nada
-  let keyboard = null; // se crea la primera vez que hace falta
+  let info = null; // lo último que ha mandado la app: próxima parada, ruta completa, etc.
+  let keyboard = null;
+  let focusToggle = null;
   let error = '';
   let keepOnTop = null;
   let moving = false;
+  let expanded = false; // ruta completa desplegada
+  let expandedHeight = H;
 
   // Guardado a prueba de cortes: se escribe en un archivo aparte y luego se sustituye de golpe.
   const save = () => {
@@ -57,15 +76,12 @@ function setupOverlay(getMainWindow) {
       fs.renameSync(`${file}.tmp`, file);
     } catch (e) { console.error('[overlay] no se pudo guardar la configuración:', e && e.message); }
   };
+  const main = () => getMainWindow();
   const kb = () => {
-    const main = getMainWindow();
-    if (!keyboard && main) keyboard = createKeyboard(main);
+    if (!keyboard && main()) keyboard = createKeyboard(main());
     return keyboard;
   };
-  const notifyMain = () => {
-    const main = getMainWindow();
-    if (main) main.webContents.send('overlay:config', publicConfig());
-  };
+  const notifyMain = () => { if (main()) main().webContents.send('overlay:config', publicConfig()); };
 
   const presetDisplay = () => screen.getAllDisplays().find((d) => d.id === cfg.display) || screen.getPrimaryDisplay();
   const onSomeDisplay = (x, y) => screen.getAllDisplays().some((d) => {
@@ -73,8 +89,8 @@ function setupOverlay(getMainWindow) {
     return x + W / 2 >= b.x && x + W / 2 < b.x + b.width && y + H / 2 >= b.y && y + H / 2 < b.y + b.height;
   });
 
+  // Posición de la ventana plegada
   function bounds() {
-    // Posición propia, si sigue cayendo en alguna pantalla (por si se desconectó un monitor)
     if (cfg.position === 'custom' && Number.isFinite(cfg.x) && Number.isFinite(cfg.y) && onSomeDisplay(cfg.x, cfg.y)) {
       return { x: Math.round(cfg.x), y: Math.round(cfg.y), width: W, height: H };
     }
@@ -84,6 +100,15 @@ function setupOverlay(getMainWindow) {
     const x = h === 'left' ? b.x + MARGIN : h === 'right' ? b.x + b.width - W - MARGIN : b.x + Math.round((b.width - W) / 2);
     const y = v === 'top' ? b.y + MARGIN : b.y + b.height - H - MARGIN;
     return { x, y, width: W, height: H };
+  }
+  // Con la ruta completa desplegada crece hacia abajo; si no cabe, hacia arriba.
+  function currentBounds() {
+    const b = bounds();
+    if (!expanded) return b;
+    const d = screen.getDisplayMatching(b).bounds;
+    const h = Math.min(expandedHeight, d.height - 2 * MARGIN);
+    const y = b.y + h > d.y + d.height - MARGIN ? Math.max(d.y + MARGIN, b.y + H - h) : b.y;
+    return { x: b.x, y, width: W, height: h };
   }
 
   function create() {
@@ -123,26 +148,40 @@ function setupOverlay(getMainWindow) {
     win.on('closed', () => { win = null; });
   }
 
+  const keyLabels = () => Object.fromEntries(KEY_FUNCS.map((f) => [f.id, cfg.keys[f.id] ? cfg.keys[f.id].label : null]));
   function push(flash = false) {
-    if (win) win.webContents.send('overlay:show', { info, flash, key: cfg.hotkey.label });
+    if (win) win.webContents.send('overlay:show', { info, flash, keys: keyLabels(), expanded });
   }
 
-  function listenKey() {
-    let ok = false;
-    try {
-      const k = kb();
-      ok = Boolean(k) && k.listen(cfg.hotkey, () => {
-        const m = getMainWindow();
-        if (m) m.webContents.send('overlay:advance');
-      });
-    } catch (e) {
-      console.error('[teclado]', e && e.message);
+  function setExpanded(on) {
+    expanded = Boolean(on) && Boolean(win) && cfg.visible && !moving;
+    if (win) { win.setBounds(currentBounds()); push(); }
+  }
+
+  function onKey(id) {
+    if (id === 'toggle') {
+      if (!focusToggle && main()) focusToggle = createFocusToggle(main());
+      if (focusToggle) focusToggle();
+    } else if (id === 'route') {
+      setExpanded(!expanded);
+    } else if (main()) {
+      main().webContents.send('overlay:action', id); // mark / undo: los aplica la app y avisa a la ventana
     }
-    error = ok ? '' : `No se ha podido activar la tecla «${cfg.hotkey.label}». Cierra y vuelve a abrir la app.`;
+  }
+
+  // Escucha las teclas que tocan: «Ir y volver» siempre; las demás, solo con la ventana visible.
+  function updateKeys() {
+    const list = KEY_FUNCS
+      .filter((f) => cfg.keys[f.id] && (f.always || cfg.visible))
+      .map((f) => ({ id: f.id, ...cfg.keys[f.id] }));
+    let ok = false;
+    try { ok = Boolean(kb()) && kb().setKeys(list, onKey); } catch (e) { console.error('[teclado]', e && e.message); }
+    error = ok ? '' : 'No se han podido activar las teclas. Cierra y vuelve a abrir la app.';
   }
 
   function setMoving(on) {
     moving = Boolean(on) && Boolean(win);
+    if (moving && expanded) setExpanded(false);
     if (!win) return;
     win.setIgnoreMouseEvents(!moving);
     win.setFocusable(moving); // hace falta para poder arrastrarla
@@ -152,8 +191,7 @@ function setupOverlay(getMainWindow) {
   function apply() {
     if (cfg.visible) {
       if (!win) create();
-      win.setBounds(bounds());
-      listenKey();
+      win.setBounds(currentBounds());
       win.showInactive();
       win.setAlwaysOnTop(true, 'screen-saver');
       // Algunos juegos se colocan encima al recuperar el foco: la ventana vuelve arriba cada pocos segundos.
@@ -161,19 +199,19 @@ function setupOverlay(getMainWindow) {
       push();
     } else {
       setMoving(false);
-      if (keyboard) keyboard.stop();
-      error = '';
+      expanded = false;
       clearInterval(keepOnTop);
       keepOnTop = null;
       if (win) win.hide();
     }
+    updateKeys();
   }
 
   function publicConfig() {
     const b = bounds();
     return {
       visible: cfg.visible,
-      hotkey: cfg.hotkey.label,
+      keys: KEY_FUNCS.map((f) => ({ id: f.id, label: f.label, key: cfg.keys[f.id] ? cfg.keys[f.id].label : null, required: Boolean(f.required) })),
       position: cfg.position === 'custom' && b.x === Math.round(cfg.x) && b.y === Math.round(cfg.y) ? 'custom' : (POSITIONS.some((p) => p.id === cfg.position) ? cfg.position : POSITIONS[0].id),
       x: b.x,
       y: b.y,
@@ -198,21 +236,30 @@ function setupOverlay(getMainWindow) {
       if (!onSomeDisplay(c.x, c.y)) { error = 'Esa posición queda fuera de tus pantallas.'; return publicConfig(); }
       Object.assign(cfg, { position: 'custom', x: Math.round(c.x), y: Math.round(c.y) });
     }
-    if (c.resetKey) cfg.hotkey = DEFAULT_KEY;
+    const f = KEY_FUNCS.find((k) => k.id === c.clearKey);
+    if (f && !f.required) cfg.keys[f.id] = null;
+    if (c.resetKeys) cfg.keys = defaultKeys();
     apply();
     save();
     return publicConfig();
   });
-  // Graba una tecla o combinación nueva. Mientras tanto, la tecla actual no marca paradas.
-  ipcMain.handle('overlay:record-key', async () => {
+  // Graba la tecla de una función. Mientras tanto, ninguna tecla hace nada.
+  ipcMain.handle('overlay:record-key', async (_e, id) => {
+    const func = KEY_FUNCS.find((f) => f.id === id);
     const k = kb();
-    if (!k) return publicConfig();
+    if (!func || !k) return publicConfig();
     k.stop();
     const timeout = setTimeout(() => k.cancelRecord(), 20000);
     const recorded = await k.record();
     clearTimeout(timeout);
-    if (recorded) { cfg.hotkey = recorded; save(); }
-    if (cfg.visible) listenKey();
+    let conflict = '';
+    if (recorded) {
+      const other = KEY_FUNCS.find((f) => f.id !== id && sameKey(cfg.keys[f.id], recorded));
+      if (other) conflict = `«${recorded.label}» ya se usa para «${other.label}». Elige otra tecla.`;
+      else { cfg.keys[id] = recorded; save(); }
+    }
+    updateKeys();
+    if (conflict) error = conflict;
     push();
     return publicConfig();
   });
@@ -223,16 +270,22 @@ function setupOverlay(getMainWindow) {
   });
   ipcMain.on('overlay:info', (_e, data) => {
     info = data && data.info ? data.info : null;
-    push(Boolean(data && data.flash));
+    push(data && data.flash ? data.flash : false);
   });
   ipcMain.on('overlay:ready', () => { push(); if (win) win.webContents.send('overlay:move-mode', moving); });
-  const reposition = () => { if (cfg.visible && win) { win.setBounds(bounds()); notifyMain(); } };
+  // La ventana superpuesta mide lo que ocupa la ruta completa y pide ese alto.
+  ipcMain.on('overlay:height', (_e, h) => {
+    if (!Number.isFinite(h)) return;
+    expandedHeight = Math.max(H, Math.min(900, Math.round(h)));
+    if (expanded && win) win.setBounds(currentBounds());
+  });
+  const reposition = () => { if (cfg.visible && win) { win.setBounds(currentBounds()); notifyMain(); } };
   screen.on('display-removed', reposition);
   screen.on('display-added', reposition);
   screen.on('display-metrics-changed', reposition);
 
   return {
-    start() { if (cfg.visible) apply(); },
+    start() { apply(); }, // muestra la ventana si estaba visible y activa la tecla de ir y volver
     destroy() {
       if (keyboard) { keyboard.cancelRecord(); keyboard.stop(); }
       clearInterval(keepOnTop);

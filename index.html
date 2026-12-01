@@ -71,6 +71,10 @@ input[type="text"], input[type="number"] {
 }
 input:focus-visible, button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 input.bad { border-color: var(--warn); }
+/* Que ningún contenido largo (como el nombre de una pantalla en un desplegable) ensanche la columna */
+.stack > *, .ovbox > *, .keys, .keyitem { min-width: 0; }
+.keyrow > button { flex: none; }
+select { min-width: 0; text-overflow: ellipsis; }
 select { width: 100%; font: 16px/1.3 var(--body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 9px 10px; min-width: 0; }
 select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 @media (pointer: coarse) { select { min-height: 44px; } }
@@ -79,6 +83,11 @@ select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 .keyrow { align-items: stretch; }
 .keycap { flex: 1; min-width: 0; display: flex; align-items: center; font: 600 15px/1.2 var(--mono); padding: 8px 12px; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; background: var(--bg); color: var(--ink); overflow-wrap: anywhere; }
 .keycap.rec { border-color: var(--amber); color: var(--amber); font-family: var(--body); font-weight: 500; }
+.keycap.none { color: var(--muted); font-family: var(--body); font-weight: 500; border-style: dashed; }
+.keys { display: grid; gap: 12px; }
+.keyitem { display: grid; gap: 6px; }
+.keyname { font-size: .88rem; }
+button.ghost { padding: 4px 12px; font-size: 1rem; }
 .xy { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 .xy label { margin: 0; }
 .xy input { flex: 1; width: 0; }
@@ -224,13 +233,10 @@ footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
         <p class="hint" style="margin:0">Muestra la próxima parada y su distancia encima de Star Citizen. La tecla funciona en cualquier modo de pantalla; la ventana solo se ve con el juego en <b>Ventana sin bordes</b> (Borderless), porque en pantalla completa exclusiva el juego no deja dibujar nada encima.</p>
         <button type="button" class="primary" id="ov-toggle" aria-pressed="false">Mostrar en el juego</button>
         <div>
-          <span class="lbl" id="ov-key-l">Tecla para marcar la parada como hecha</span>
-          <div class="row keyrow">
-            <kbd class="keycap" id="ov-key" aria-labelledby="ov-key-l">Bloq Despl</kbd>
-            <button type="button" id="ov-key-rec">Cambiar</button>
-          </div>
-          <p class="hint" id="ov-key-hint">Cualquier tecla o combinación, por ejemplo Ctrl + Mayús + F. También le llega al juego: elige una que no uses en Star Citizen.</p>
-          <button type="button" class="link" id="ov-key-reset">Volver a Bloq Despl</button>
+          <span class="lbl">Teclas</span>
+          <div class="keys" id="ov-keys"></div>
+          <p class="hint" id="ov-key-hint">Cualquier tecla o combinación, por ejemplo Ctrl + Mayús + F. También le llegan al juego: elige teclas que no uses en Star Citizen. «Ir y volver» funciona siempre; las demás, con la ventana visible.</p>
+          <button type="button" class="link" id="ov-key-reset">Restablecer las teclas</button>
         </div>
         <div>
           <label for="ov-pos">Posición</label>

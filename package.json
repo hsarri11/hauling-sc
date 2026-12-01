@@ -1,7 +1,7 @@
 {
   "name": "hauling-sc",
   "productName": "Hauling SC",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "private": true,
   "description": "Planificador de rutas de hauling para Star Citizen",
   "author": "Hauling SC",

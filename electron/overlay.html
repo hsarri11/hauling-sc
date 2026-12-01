@@ -17,6 +17,7 @@
   --cyan: #5fd0e6;
   --green: #4ade80;
   --done: rgba(22, 163, 74, .97);
+  --undo: rgba(217, 119, 6, .97);
   --display: "Chakra Petch", "Bahnschrift", "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", Consolas, monospace;
   --body: "IBM Plex Sans", "Segoe UI", sans-serif;
@@ -38,13 +39,34 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .where { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card.complete .top { color: var(--green); }
 
-/* Destello verde al marcar la parada con la tecla */
+/* Ruta completa (se despliega con su tecla) */
+.full { display: none; }
+.card.expanded { align-content: start; }
+.card.expanded .compact { display: none; }
+.card.expanded .full { display: grid; gap: 6px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.list li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 3px 6px; border-radius: 5px; }
+.list .st { font: 600 13px/1 var(--mono); color: var(--muted); text-align: center; }
+.list .nm { font: 600 14px/1.3 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list .nm small { font: 500 11px/1 var(--body); color: var(--muted); margin-left: 6px; }
+.list .gm { font: 500 13px/1.3 var(--mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.list li.is-done .nm, .list li.is-done .gm { opacity: .55; }
+.list li.is-done .st { color: var(--green); }
+.list li.is-current { background: rgba(95, 208, 230, .16); }
+.list li.is-current .st, .list li.is-current .gm { color: var(--cyan); }
+.hints { font: 500 11px/1.4 var(--body); color: var(--muted); }
+
+/* Destello al marcar (verde) o deshacer (ámbar) */
 .done {
   position: absolute; inset: 0; display: flex; align-items: center; gap: 14px; padding: 0 18px;
   background: var(--done); color: #fff; opacity: 0; text-shadow: none;
 }
+.card.undo-flash .done { background: var(--undo); }
 .done svg { width: 40px; height: 40px; flex: none; }
 .done path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 34; stroke-dashoffset: 34; }
+.done .undo-icon { display: none; }
+.card.undo-flash .done .tick-icon { display: none; }
+.card.undo-flash .done .undo-icon { display: block; }
 .done > div { min-width: 0; }
 .done .t1 { font: 600 12px/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; }
 .done .t2 { font: 600 20px/1.25 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -68,11 +90,18 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 </head>
 <body>
 <div class="card" id="card">
-  <div class="top"><span id="label">Hauling SC</span><span class="key" id="key"></span></div>
-  <div class="row"><span class="name" id="name">Sin ruta</span><span class="dist" id="dist"></span></div>
-  <div class="where" id="where">Planifica la ruta en la app</div>
+  <div class="compact">
+    <div class="top"><span id="label">Hauling SC</span><span class="key" id="key"></span></div>
+    <div class="row"><span class="name" id="name">Sin ruta</span><span class="dist" id="dist"></span></div>
+    <div class="where" id="where">Planifica la ruta en la app</div>
+  </div>
+  <div class="full" id="full">
+    <div class="top"><span id="f-label">Ruta completa</span><span class="key" id="f-total"></span></div>
+    <ol class="list" id="list"></ol>
+    <div class="hints" id="hints"></div>
+  </div>
   <div class="done" aria-hidden="true">
-    <svg viewBox="0 0 40 40"><path d="M9 21 l7 7 L31 12"/></svg>
+    <svg viewBox="0 0 40 40"><path class="tick-icon" d="M9 21 l7 7 L31 12"/><path class="undo-icon" d="M14 12 L8 18 L14 24 M8 18 H24 a8 8 0 0 1 0 16 H18"/></svg>
     <div><div class="t1" id="done-t1">Recogida completada</div><div class="t2" id="done-t2"></div></div>
   </div>
   <div class="move" aria-hidden="true"><div>✥ Arrástrala a donde quieras<small>Cuando esté en su sitio, pulsa «Listo» en Hauling SC</small></div></div>
@@ -81,10 +110,10 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
   const $ = (id) => document.getElementById(id);
   let busy = false;
   let pending = null;
+  let expanded = false;
 
-  function paint(info, key) {
-    const card = $('card');
-    card.classList.toggle('complete', Boolean(info && info.kind === 'complete'));
+  function paintCompact(info, keys) {
+    $('card').classList.toggle('complete', Boolean(info && info.kind === 'complete'));
     if (!info) {
       $('label').textContent = 'Hauling SC';
       $('name').textContent = 'Sin ruta';
@@ -104,30 +133,71 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
       $('name').textContent = info.name;
       $('dist').textContent = info.dist;
       $('where').textContent = info.where;
-      $('key').textContent = `${key}: hecha`;
+      $('key').textContent = keys.mark ? `${keys.mark}: hecha` : '';
     }
+  }
+
+  function paintFull(info, keys) {
+    const route = (info && info.route) || [];
+    $('f-label').textContent = info && info.kind === 'complete' ? 'Ruta completada' : 'Ruta completa';
+    $('f-total').textContent = info && info.total ? info.total : '';
+    const list = $('list');
+    list.textContent = '';
+    if (!route.length) {
+      const li = document.createElement('li');
+      li.innerHTML = '<span class="st">·</span><span class="nm"></span><span class="gm"></span>';
+      li.querySelector('.nm').textContent = 'Sin ruta: planifica en la app';
+      list.append(li);
+    }
+    route.forEach((s, i) => {
+      const li = document.createElement('li');
+      li.className = `${s.done ? 'is-done' : ''} ${s.current ? 'is-current' : ''}`; // no usar «done»: es la clase del destello
+      li.innerHTML = '<span class="st"></span><span class="nm"><b></b><small></small></span><span class="gm"></span>';
+      li.querySelector('.st').textContent = s.done ? '✓' : s.current ? '▶' : String(i + 1);
+      li.querySelector('b').textContent = s.name;
+      li.querySelector('small').textContent = s.role;
+      li.querySelector('.gm').textContent = s.dist || '';
+      list.append(li);
+    });
+    const hints = [];
+    if (keys.mark) hints.push(`${keys.mark}: hecha`);
+    if (keys.undo) hints.push(`${keys.undo}: deshacer`);
+    if (keys.route) hints.push(`${keys.route}: plegar`);
+    $('hints').textContent = hints.join(' · ');
+  }
+
+  function paint(info, keys) {
+    paintCompact(info, keys);
+    paintFull(info, keys);
+    $('card').classList.toggle('expanded', expanded);
+    // Alto que necesita la ruta completa: el de la tarjeta más el margen de la ventana
+    if (expanded) window.overlayApi.reportHeight($('full').scrollHeight + 20 + 12 + 2);
   }
 
   window.overlayApi.onMoveMode((on) => $('card').classList.toggle('moving', Boolean(on)));
 
-  window.overlayApi.onShow(({ info, flash, key }) => {
+  window.overlayApi.onShow(({ info, flash, keys, expanded: ex }) => {
+    expanded = Boolean(ex);
     if (!flash) {
-      if (busy) pending = { info, key };
-      else paint(info, key);
+      if (busy) pending = { info, keys };
+      else paint(info, keys);
       return;
     }
     const card = $('card');
-    $('done-t1').textContent = info && info.kind === 'complete' ? 'Entrega completada' : 'Recogida completada';
+    const undo = flash === 'undo';
+    card.classList.toggle('undo-flash', undo);
+    $('done-t1').textContent = undo ? 'Marca deshecha'
+      : info && info.kind === 'complete' ? 'Entrega completada' : 'Recogida completada';
     $('done-t2').textContent = (info && info.completed) || '';
     card.classList.remove('flash');
     void card.offsetWidth; // reinicia la animación si se pulsa dos veces seguidas
     card.classList.add('flash');
     busy = true;
-    setTimeout(() => paint(info, key), 450); // el contenido cambia mientras el verde lo tapa
+    setTimeout(() => paint(info, keys), 450); // el contenido cambia mientras el color lo tapa
     setTimeout(() => {
       busy = false;
       card.classList.remove('flash');
-      if (pending) { paint(pending.info, pending.key); pending = null; }
+      if (pending) { paint(pending.info, pending.keys); pending = null; }
     }, 1200);
   });
 </script>

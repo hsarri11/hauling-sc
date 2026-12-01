@@ -28,6 +28,8 @@ const RIDEV_REMOVE = 0x1;
 const RIDEV_INPUTSINK = 0x100;
 const RI_KEY_BREAK = 0x1; // tecla soltada
 const RI_KEY_E0 = 0x2; // tecla extendida (flechas, Insert, Ctrl derecho…)
+const RI_KEY_E1 = 0x4; // prefijo E1: solo lo usa la tecla Pausa
+const VK_PAUSE = 0x13;
 const HEADER = 24; // RAWINPUTHEADER en Windows de 64 bits
 const VK_ESCAPE = 0x1b;
 
@@ -63,21 +65,22 @@ const label = (key, keyLabel, mods) => [...MOD_ORDER.filter((m) => mods.includes
 function createKeyboard(win) {
   const hwnd = win.getNativeWindowHandle().readBigUInt64LE(0);
   const down = new Set();
-  let target = null; // { key, mods, onPress }
+  let targets = []; // [{ id, key, mods }]
+  let onPress = null; // recibe el id de la tecla pulsada
   let recorder = null; // función que recibe la tecla grabada (o null si se cancela)
   let registered = false;
 
   const register = (flags, hwndTarget) =>
     RegisterRawInputDevices({ usUsagePage: 1, usUsage: 6, dwFlags: flags, hwndTarget }, 1, koffi.sizeof(RAWINPUTDEVICE));
   const sync = () => {
-    const need = Boolean(target || recorder);
+    const need = Boolean(targets.length || recorder);
     if (need && !registered) registered = register(RIDEV_INPUTSINK, hwnd);
     if (!need && registered) { register(RIDEV_REMOVE, 0n); registered = false; down.clear(); }
     return registered;
   };
 
   win.hookWindowMessage(WM_INPUT, (_wParam, lParam) => {
-    if (!target && !recorder) return;
+    if (!targets.length && !recorder) return;
     const handle = lParam.readBigUInt64LE(0);
     const size = [0];
     GetRawInputData(handle, RID_INPUT, null, size, HEADER);
@@ -87,7 +90,8 @@ function createKeyboard(win) {
     if (buf.readUInt32LE(0) !== RIM_TYPEKEYBOARD) return;
     const makeCode = buf.readUInt16LE(HEADER);
     const flags = buf.readUInt16LE(HEADER + 2);
-    const vk = normalize(buf.readUInt16LE(HEADER + 6));
+    let vk = normalize(buf.readUInt16LE(HEADER + 6));
+    if (flags & RI_KEY_E1) vk = VK_PAUSE; // Pausa llega con un prefijo especial
     if (vk === 0xff) return; // parte de una secuencia especial del teclado, sin tecla propia
     if (flags & RI_KEY_BREAK) { down.delete(vk); return; }
     if (down.has(vk)) return; // repetición automática al mantener la tecla
@@ -104,20 +108,19 @@ function createKeyboard(win) {
       return;
     }
     // Coincidencia exacta: la tecla y solo los modificadores elegidos.
-    if (target && vk === target.key && mods.length === target.mods.length && target.mods.every((m) => mods.includes(m))) {
-      target.onPress();
-    }
+    const hit = targets.find((t) => vk === t.key && mods.length === t.mods.length && t.mods.every((m) => mods.includes(m)));
+    if (hit && onPress) onPress(hit.id);
   });
 
   return {
-    // Empieza a escuchar una tecla guardada ({ key, mods }).
-    listen(hotkey, onPress) {
-      if (!hotkey || !hotkey.key) return false;
-      target = { key: hotkey.key, mods: [...(hotkey.mods || [])].sort(), onPress };
-      return sync();
+    // Escucha a la vez varias teclas guardadas: [{ id, key, mods }]. Devuelve false si Windows no lo permite.
+    setKeys(list, callback) {
+      targets = (list || []).filter((t) => t && t.key).map((t) => ({ id: t.id, key: t.key, mods: [...(t.mods || [])] }));
+      onPress = callback;
+      return targets.length ? sync() : (sync(), true);
     },
     stop() {
-      target = null;
+      targets = [];
       sync();
     },
     // Graba la siguiente tecla o combinación que se pulse. Esc cancela.

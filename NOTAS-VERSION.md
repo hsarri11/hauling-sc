@@ -1,10 +1,14 @@
 ## Novedades
 
-Personalización de la ventana sobre el juego:
+Más control sin salir del juego:
 
-- **Cualquier tecla o combinación.** Pulsa «Cambiar» y toca la tecla o combinación que quieras (por ejemplo Ctrl + Mayús + F o Num 1). Esc cancela. Solo cuenta la combinación exacta: si eliges Ctrl + F, la F sola no marca nada. «Volver a Bloq Despl» recupera la tecla de siempre.
-- **Posición exacta.** Pulsa «Mover con el ratón», arrastra la ventana a donde quieras y pulsa «Listo». También puedes escribir la posición en píxeles (X e Y).
-- **La configuración no se pierde.** Tecla, posición, pantalla y si la ventana estaba visible se guardan y se recuperan en cada arranque y tras cada actualización. Si un día desconectas la pantalla donde estaba, vuelve a una posición visible.
+- **Ir y volver al juego.** Una tecla (por defecto **Pausa**) trae Hauling SC al frente y, pulsada otra vez, te devuelve al juego. Sin Alt+Tab. Funciona siempre, aunque la ventana superpuesta esté oculta.
+- **Deshacer.** Desmarca la última parada marcada (o la entrega), con un destello ámbar. Asígnale una tecla en la app.
+- **Ruta completa encima del juego.** Una tecla despliega la lista de todas las paradas con sus checks, la próxima resaltada y las distancias; pulsada otra vez se pliega. Asígnale una tecla en la app.
+- Todas las teclas se cambian con «Cambiar» y la app avisa si eliges una que ya usa otra función.
+- Arreglado: con dos o más pantallas, el nombre largo de la pantalla podía ensanchar el panel de ajustes.
+
+Todas las teclas funcionan con Star Citizen en primer plano y también le llegan al juego: elige teclas que no uses en él.
 
 ## Qué descargar
 
