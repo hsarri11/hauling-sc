@@ -1,8 +1,9 @@
 ## Novedades
 
-- **«Ir y volver» ya no deja la app parada.** Al cambiar de ventana, Windows espera a que el juego responda, y Star Citizen solo responde una vez por fotograma: la app se quedaba congelada 100-200 ms en cada cambio (más con el juego cargado) y las pulsaciones se acumulaban y se ejecutaban después, una detrás de otra. Ahora esa espera se hace en segundo plano: la app se queda parada como mucho unos 20 ms y volver al juego tarda unos 30 ms.
-- **Pulsaciones seguidas sin sorpresas.** Mientras se está cambiando de ventana, las pulsaciones nuevas se descartan en vez de quedarse en cola.
-- **Registro de diagnóstico más completo.** Cada cambio apunta cuánto tiempo estuvo parada la app, y se anota cualquier bloqueo de más de un tercio de segundo.
+- **Contratos (Windows).** Nuevo botón arriba. Cada contrato que aceptas en Star Citizen aparece solo, con su nombre y la hora, y cambia a «Completado», «Abandonado» o «Fallido» cuando termina. El número del botón son los que tienes en curso.
+- **Dinero y reparto.** Escribe la recompensa de cada contrato (el juego no la apunta en su registro) y la app suma el total y lo divide entre las personas que elijas. Los abandonados y fallidos no cuentan.
+- La lista se guarda aunque cierres la app o el juego; «Empezar de cero» la vacía para la próxima tanda.
+- **Cómo lo sabe:** lee el archivo de texto que el propio juego escribe en disco (`Game.log`), sin tocar el juego ni su memoria, y nada sale de tu PC. Si Star Citizen está en otra carpeta, elígela en el panel; también puedes desactivar la lectura.
 
 ## Qué descargar
 

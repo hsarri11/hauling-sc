@@ -646,6 +646,183 @@
   settings.addEventListener('close', () => $('open-settings').focus());
 
   // ---------- Ventana sobre el juego (solo escritorio) ----------
+  // ---------- Contratos (solo escritorio): los aceptados en el juego y el reparto del dinero ----------
+  // La app de escritorio lee los contratos del Game.log (electron/gamelog.cjs). Aquí se guardan en este
+  // dispositivo con la recompensa que escribe el jugador (el juego no la apunta) y se suman y reparten.
+  const CONTRACTS_KEY = 'hauling-sc-contratos-v1';
+  if (desk && desk.gamelog) initContracts();
+  function initContracts() {
+    const dlg = $('contracts');
+    const RESULT = { complete: ['Completado', 'ok'], abandon: ['Abandonado', 'off'], fail: ['Fallido', 'off'] };
+    const counts = (c) => !c.result || c.result === 'complete'; // abandonados y fallidos no cuentan
+    const fmt = (n) => Number(n || 0).toLocaleString('es-ES');
+    const digits = (v) => Number(String(v).replace(/\D/g, '').slice(0, 12)) || 0;
+    let book = (() => {
+      try {
+        const b = JSON.parse(localStorage.getItem(CONTRACTS_KEY) || '{}');
+        return {
+          list: Array.isArray(b.list) ? b.list.filter((c) => c && c.id) : [],
+          hidden: Array.isArray(b.hidden) ? b.hidden : [],
+          people: Math.min(99, Math.max(1, b.people | 0 || 1)),
+        };
+      } catch { return { list: [], hidden: [], people: 1 }; }
+    })();
+    let snap = null;
+    const store = () => { try { localStorage.setItem(CONTRACTS_KEY, JSON.stringify(book)); } catch { /* sin espacio: se pierde solo lo último */ } };
+    const when = (iso) => {
+      const d = new Date(iso);
+      if (!iso || Number.isNaN(d.getTime())) return '';
+      const hm = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      return d.toDateString() === new Date().toDateString() ? hm : `${d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })} ${hm}`;
+    };
+
+    // Añade los contratos nuevos y actualiza cómo terminan los que ya están. Los quitados a mano no vuelven.
+    function merge(items) {
+      let changed = false;
+      for (const m of items || []) {
+        if (!m || !m.id || book.hidden.includes(m.id)) continue;
+        const cur = book.list.find((c) => c.id === m.id);
+        if (!cur) { book.list.push({ id: m.id, title: m.title, time: m.time, result: m.result || null, reward: 0 }); changed = true; }
+        else if (m.result && cur.result !== m.result) { cur.result = m.result; changed = true; }
+      }
+      if (!changed) return;
+      book.list.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+      if (book.list.length > 300) book.list = book.list.slice(-300);
+      store();
+      renderList();
+    }
+
+    function renderTotals() {
+      const counted = book.list.filter(counts);
+      const total = counted.reduce((s, c) => s + (c.reward || 0), 0);
+      const n = book.people;
+      const each = Math.floor(total / n);
+      $('ct-total').textContent = `${fmt(total)} aUEC`;
+      $('ct-each').textContent = `${fmt(each)} aUEC`;
+      $('ct-people-txt').textContent = n === 1 ? 'persona' : 'personas';
+      const missing = counted.filter((c) => !c.reward).length;
+      const notes = [];
+      if (missing) notes.push(`Falta${missing > 1 ? 'n' : ''} ${missing} recompensa${missing > 1 ? 's' : ''} por escribir.`);
+      if (total - each * n) notes.push(`Sobran ${fmt(total - each * n)} aUEC al repartir.`);
+      $('ct-note').textContent = notes.join(' ');
+      $('ct-note').hidden = !notes.length;
+      const active = book.list.filter((c) => !c.result).length;
+      $('ct-badge').textContent = active;
+      $('ct-badge').hidden = !active;
+      $('open-contracts').setAttribute('aria-label', `Contratos${active ? `: ${active} en curso` : ''}`);
+    }
+
+    function renderList() {
+      // Si se está escribiendo una recompensa, se conserva el foco al redibujar (llegan contratos nuevos)
+      const a = document.activeElement;
+      const focusId = a && a.dataset && a.dataset.reward;
+      const caret = focusId ? a.selectionStart : null;
+      $('ct-list').innerHTML = book.list.length
+        ? book.list.map((c) => {
+          const [label, cls] = RESULT[c.result] || (c.result ? [c.result, 'off'] : ['En curso', '']);
+          return `<li data-id="${esc(c.id)}" class="${counts(c) ? '' : 'is-off'}">
+            <div class="ct-top"><span class="ct-title">${esc(c.title)}</span><span class="ct-state ${cls}">${esc(label)}</span></div>
+            <div class="ct-bottom"><span class="ct-time">${esc(when(c.time))}</span>
+              <label class="ct-reward"><input type="text" inputmode="numeric" autocomplete="off" data-reward="${esc(c.id)}" value="${c.reward ? fmt(c.reward) : ''}" placeholder="Recompensa" aria-label="Recompensa de ${esc(c.title)} en aUEC"><span>aUEC</span></label>
+              <button type="button" class="ghost ct-del" data-del="${esc(c.id)}" aria-label="Quitar ${esc(c.title)} de la lista" title="Quitar de la lista">✕</button></div>
+          </li>`;
+        }).join('')
+        : '<li class="ct-empty">Aún no hay contratos. Acepta uno en el juego y aparecerá aquí.</li>';
+      if (focusId) {
+        const el = $('ct-list').querySelector(`[data-reward="${CSS.escape(focusId)}"]`);
+        if (el) { el.focus(); el.value = String(book.list.find((c) => c.id === focusId)?.reward || ''); try { el.setSelectionRange(caret, caret); } catch { /* */ } }
+      }
+      renderClear(false);
+      renderTotals();
+    }
+
+    function renderClear(confirming) {
+      const box = $('ct-clear-box');
+      box.hidden = !book.list.length;
+      box.innerHTML = confirming
+        ? `<p class="hint" style="margin:0 0 8px">¿Quitar los ${book.list.length} contratos de la lista? Las recompensas escritas se pierden.</p>
+           <div class="row wrap"><button type="button" class="danger" data-clear="yes">Quitar todos</button><button type="button" data-clear="no">Cancelar</button></div>`
+        : '<button type="button" class="link" data-clear="ask">Empezar de cero</button>';
+    }
+
+    function renderStatus() {
+      if (!snap) return;
+      const st = $('ct-status');
+      st.className = `hint ct-status ${snap.status === 'reading' ? 'ok' : snap.status === 'missing' ? 'bad' : ''}`;
+      st.textContent = snap.status === 'reading' ? `Leyendo los contratos de ${snap.dir}\\Game.log`
+        : snap.status === 'missing' ? `No encuentro Game.log en ${snap.dir}. Si Star Citizen está en otra carpeta, elige su carpeta LIVE.`
+        : 'Lectura del Game.log desactivada: no se añaden contratos nuevos.';
+      const t = $('ct-toggle');
+      t.setAttribute('aria-pressed', String(snap.enabled));
+      t.textContent = snap.enabled ? 'Dejar de leer' : 'Leer contratos del juego';
+      t.classList.toggle('primary', !snap.enabled);
+    }
+    const onSnap = (s) => { if (!s) return; snap = s; renderStatus(); merge(s.missions); };
+
+    $('open-contracts').hidden = false;
+    $('ct-people').value = book.people;
+    renderList();
+    desk.gamelog.get().then(onSnap);
+    desk.gamelog.onStatus(onSnap);
+    desk.gamelog.onEvents(merge);
+
+    $('open-contracts').addEventListener('click', () => { if (!dlg.open) dlg.showModal(); });
+    $('close-contracts').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) {
+        const b = dlg.getBoundingClientRect();
+        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) dlg.close();
+      }
+    });
+    dlg.addEventListener('close', () => { renderClear(false); $('open-contracts').focus(); });
+
+    $('ct-people').addEventListener('input', (e) => {
+      book.people = Math.min(99, Math.max(1, digits(e.target.value) || 1));
+      store();
+      renderTotals();
+    });
+    $('ct-people').addEventListener('blur', (e) => { e.target.value = book.people; });
+    const list = $('ct-list');
+    list.addEventListener('focusin', (e) => { // al editar, solo cifras (sin puntos de miles)
+      const id = e.target.dataset.reward;
+      if (id) { const c = book.list.find((x) => x.id === id); e.target.value = c && c.reward ? String(c.reward) : ''; }
+    });
+    list.addEventListener('input', (e) => {
+      const id = e.target.dataset.reward;
+      const c = id && book.list.find((x) => x.id === id);
+      if (!c) return;
+      c.reward = digits(e.target.value);
+      store();
+      renderTotals();
+    });
+    list.addEventListener('focusout', (e) => {
+      const id = e.target.dataset.reward;
+      const c = id && book.list.find((x) => x.id === id);
+      if (c) e.target.value = c.reward ? fmt(c.reward) : '';
+    });
+    list.addEventListener('click', (e) => {
+      const id = e.target.closest('[data-del]')?.dataset.del;
+      if (!id) return;
+      book.list = book.list.filter((c) => c.id !== id);
+      book.hidden = [...book.hidden, id].slice(-2000);
+      store();
+      renderList();
+    });
+    $('ct-clear-box').addEventListener('click', (e) => {
+      const act = e.target.closest('[data-clear]')?.dataset.clear;
+      if (act === 'ask') { renderClear(true); $('ct-clear-box').querySelector('[data-clear="no"]').focus(); }
+      else if (act === 'no') { renderClear(false); $('ct-clear-box').querySelector('[data-clear]').focus(); }
+      else if (act === 'yes') {
+        book.hidden = [...book.hidden, ...book.list.map((c) => c.id)].slice(-2000); // los de esta sesión no vuelven
+        book.list = [];
+        store();
+        renderList();
+      }
+    });
+    $('ct-toggle').addEventListener('click', async () => onSnap(await desk.gamelog.set({ enabled: !(snap && snap.enabled) })));
+    $('ct-dir').addEventListener('click', async () => onSnap(await desk.gamelog.pickDir()));
+  }
+
   if (desk && desk.overlay) initOverlay();
   async function initOverlay() {
     $('ov-panel').hidden = false;

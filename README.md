@@ -44,7 +44,7 @@ Mapa del proyecto:
 | Archivo / carpeta | Qué es |
 |---|---|
 | `index.html` | La página: estructura y estilos |
-| `app.js` | Interfaz: buscador, itinerario, checks, mapa y aviso de actualizaciones |
+| `app.js` | Interfaz: buscador, itinerario, checks, mapa, contratos y reparto, y aviso de actualizaciones |
 | `solver.js` | Cálculo: distancias, saltos entre sistemas y orden óptimo (Held-Karp) |
 | `data.js` | Ubicaciones y coordenadas del juego. Se genera con `npm run datos`; no se edita a mano |
 | `electron/main.cjs` | App de escritorio: ventana y actualizaciones automáticas |
@@ -96,6 +96,8 @@ Código de escritorio:
 | `electron/keyboard.cjs` | Lee las teclas con Raw Input en modo «sink» (vía `koffi`): funciona con el juego en primer plano, donde los atajos globales de Windows no llegan. También graba teclas y combinaciones nuevas |
 | `electron/focus.cjs` | «Ir y volver al juego»: trae la app al frente y devuelve el foco a la ventana anterior, sin enviar teclas. Las llamadas que esperan al juego van en un hilo aparte (`koffi` `.async`) para que la app no se congele |
 | `electron/preload.cjs`, `overlay-preload.cjs` | Puentes seguros entre las páginas y el proceso principal |
+| `electron/gamelog.cjs` | Contratos: lee del `Game.log` del juego los contratos aceptados y cómo terminan (cada segundo, solo lo nuevo, en modo compartido). Configuración en `gamelog.json` |
+| `electron/gamelog-parse.cjs` | Reconoce las líneas de contrato aceptado y terminado (sin dependencias; lo prueba `test/gamelog.test.mjs`) |
 | `electron/log.cjs` | Registro de diagnóstico (`diagnostico.log` en la carpeta de datos): arranque, cada cambio de ventana con cuánto estuvo parada la app, bloqueos del proceso principal y errores |
 
 Variables para pruebas:
@@ -110,6 +112,15 @@ Variables para pruebas:
   así sigue valiendo aunque se regeneren los datos del juego. «Copiar ruta» lo añade al final del texto para Discord y
   «Mis rutas → Cargar una ruta compartida» acepta el código solo o el mensaje entero.
 - **Mis rutas**: se guardan en `localStorage` (`hauling-sc-rutas-v1`) de cada dispositivo, hasta 200.
+
+## Contratos y reparto (escritorio)
+
+- `electron/gamelog.cjs` busca `Game.log` en `C:\RSI\StarCitizen\LIVE` (u otras carpetas típicas, o la que elija el usuario) y envía a la página
+  los contratos aceptados (`Contract Accepted`, con su `MissionId`) y su final (`<EndMission> … CompletionType[Complete|Abandon|Fail]`).
+  No lee la recompensa: el juego no la escribe en el log (comprobado en 137 sesiones).
+- La página (app.js, `initContracts`) guarda la lista en `localStorage` (`hauling-sc-contratos-v1`) con la recompensa que escribe
+  el jugador, y calcula el total y el reparto. Los abandonados y fallidos no cuentan.
+- Tras un parche que cambie el formato del log, revisa `gamelog-parse.cjs` y sus pruebas.
 
 ## Generar el APK
 

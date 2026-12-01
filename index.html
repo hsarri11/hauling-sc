@@ -102,6 +102,35 @@ textarea:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 .saved .sv-msg { margin: 0; }
 .saved .sv-empty { color: var(--muted); background: none; border-style: dashed; }
 button.danger { background: var(--warn); border-color: var(--warn); color: var(--panel); }
+/* Contratos */
+.routes-btn { position: relative; }
+.badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--amber); color: var(--amber-ink); font: 700 .72rem/20px var(--mono); text-align: center; }
+@media (max-width: 400px) { .badge { position: absolute; top: -6px; right: -6px; } }
+.ct-sum { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "total each" "people people"; gap: 14px; align-items: end; }
+.ct-sum .ct-a-total { grid-area: total; } .ct-sum .ct-a-each { grid-area: each; } .ct-sum .ct-a-people { grid-area: people; }
+.ct-sum > * { min-width: 0; }
+.ct-big { margin: 0; font: 600 1.25rem/1.2 var(--mono); overflow-wrap: anywhere; }
+.ct-each { color: var(--ok); }
+.ct-people { display: flex; align-items: center; gap: 8px; }
+.ct-people input { width: 72px; flex: none; }
+.ct-people span { color: var(--muted); white-space: nowrap; }
+.contracts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.contracts li { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); min-width: 0; }
+.contracts li.is-off .ct-title { text-decoration: line-through; color: var(--muted); }
+.contracts .ct-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
+.contracts .ct-title { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.contracts .ct-state { flex: none; font: 600 .7rem/1 var(--display); letter-spacing: .08em; text-transform: uppercase; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--cyan); }
+.contracts .ct-state.ok { color: var(--ok); border-color: var(--ok); }
+.contracts .ct-state.off { color: var(--warn); border-color: var(--warn); }
+.contracts .ct-bottom { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.contracts .ct-time { font: 12px/1 var(--mono); color: var(--muted); flex: none; }
+.contracts .ct-reward { display: flex; align-items: center; gap: 6px; margin: 0 0 0 auto; min-width: 0; text-transform: none; letter-spacing: 0; font: inherit; color: var(--muted); }
+.contracts .ct-reward input { width: 130px; text-align: right; font-family: var(--mono); padding: 7px 8px; }
+.contracts .ct-del { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; flex: none; }
+.contracts .ct-empty { color: var(--muted); background: none; border-style: dashed; }
+.ct-status.ok::before { content: "● "; color: var(--ok); }
+.ct-status.bad { color: var(--warn); }
+.row.wrap { flex-wrap: wrap; }
 .quick[aria-pressed="true"] { background: var(--amber); color: var(--amber-ink); }
 
 /* Panel lateral de ajustes */
@@ -243,6 +272,10 @@ footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
     </div>
     <div class="hdr-actions">
       <button type="button" class="quick" id="ov-quick" aria-pressed="false" hidden>Mostrar en el juego</button>
+      <button type="button" class="routes-btn" id="open-contracts" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h2.5v2.5H4zm4.5.25h11.5v2H8.5zM4 10.75h2.5v2.5H4zm4.5.25h11.5v2H8.5zM4 16.5h2.5V19H4zm4.5.25h11.5v2H8.5z"/></svg>
+        <span>Contratos</span><b class="badge" id="ct-badge" hidden></b>
+      </button>
       <button type="button" class="routes-btn" id="open-routes" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
         <span>Mis rutas</span>
@@ -327,6 +360,42 @@ footer { font-size: .8rem; color: var(--muted); margin-top: 28px; }
       <h3>Rutas guardadas</h3>
       <ul class="saved" id="saved-list"></ul>
       <p class="hint" style="margin:0">Se guardan en este dispositivo. Para pasarlas a otro, usa «Copiar código».</p>
+    </section>
+  </div>
+</dialog>
+
+<!-- Contratos: los aceptados en el juego (leídos del Game.log) y el reparto del dinero. Solo escritorio. -->
+<dialog class="drawer" id="contracts" aria-labelledby="t-contracts">
+  <div class="drawer-head">
+    <h2 id="t-contracts">Contratos</h2>
+    <button type="button" class="close" id="close-contracts" aria-label="Cerrar contratos">✕</button>
+  </div>
+  <div class="drawer-body">
+    <section class="stack">
+      <div class="ct-sum">
+        <div class="ct-a-total"><span class="lbl">Total</span><p class="ct-big" id="ct-total">0 aUEC</p></div>
+        <div class="ct-a-people">
+          <label for="ct-people">Dividir entre</label>
+          <div class="ct-people"><input type="number" id="ct-people" min="1" max="99" step="1" inputmode="numeric" value="1"><span id="ct-people-txt">persona</span></div>
+        </div>
+        <div class="ct-a-each"><span class="lbl">Cada uno</span><p class="ct-big ct-each" id="ct-each">0 aUEC</p></div>
+      </div>
+      <p class="hint" id="ct-note" style="margin:0"></p>
+    </section>
+    <section class="stack">
+      <h3>Aceptados</h3>
+      <ul class="contracts" id="ct-list"></ul>
+      <p class="hint" style="margin:0">El juego no apunta la recompensa en su registro: escríbela al aceptar el contrato. Los abandonados y fallidos no cuentan en el total.</p>
+      <div id="ct-clear-box"><button type="button" class="link" id="ct-clear">Empezar de cero</button></div>
+    </section>
+    <section class="stack">
+      <h3>Lectura del juego</h3>
+      <p class="hint ct-status" id="ct-status" role="status" style="margin:0"></p>
+      <div class="row wrap">
+        <button type="button" id="ct-toggle" aria-pressed="true">Dejar de leer</button>
+        <button type="button" id="ct-dir">Elegir carpeta LIVE</button>
+      </div>
+      <p class="hint" style="margin:0">Hauling SC solo lee el archivo de texto que el juego ya escribe en disco (Game.log). No toca el juego ni su memoria, y nada sale de tu PC.</p>
     </section>
   </div>
 </dialog>

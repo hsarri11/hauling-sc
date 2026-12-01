@@ -42,7 +42,7 @@ const token = quiet(GH, ['auth', 'token']);
 console.log(`Publicando Hauling SC ${tag} en https://github.com/${REPO}`);
 
 // 1. Pruebas y web
-run('node', ['--test', 'test/solver.test.mjs']);
+run('node', ['--test', 'test/solver.test.mjs', 'test/gamelog.test.mjs']);
 run('node', ['tools/bundle.mjs']);
 
 // 2. APK

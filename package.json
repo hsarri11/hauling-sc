@@ -1,7 +1,7 @@
 {
   "name": "hauling-sc",
   "productName": "Hauling SC",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "private": true,
   "description": "Planificador de rutas de hauling para Star Citizen",
   "author": "Hauling SC",
@@ -9,7 +9,7 @@
   "scripts": {
     "datos": "node tools/build-data.mjs",
     "build": "node tools/bundle.mjs",
-    "test": "node --test test/solver.test.mjs",
+    "test": "node --test test/solver.test.mjs test/gamelog.test.mjs",
     "android": "node tools/bundle.mjs && npx cap sync android",
     "escritorio": "node tools/bundle.mjs && electron .",
     "exe": "node tools/bundle.mjs && electron-builder --win",

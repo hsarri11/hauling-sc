@@ -5,6 +5,7 @@ const { app, BrowserWindow, Menu, shell, ipcMain, net } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const { setupOverlay } = require('./overlay.cjs');
+const { setupGameLog } = require('./gamelog.cjs');
 const { log, logPath, watchBlocks } = require('./log.cjs');
 
 // Para pruebas y desarrollo: carpeta de datos alternativa, sin tocar la de la app instalada.
@@ -19,6 +20,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 let win = null;
 let overlay = null; // ventana superpuesta sobre el juego (electron/overlay.cjs)
+let gamelog = null; // contratos leídos del Game.log (electron/gamelog.cjs)
 let updateState = null; // último estado, por si la página lo pide después de que ocurra
 const isWeb = (url) => /^https?:\/\//i.test(url);
 
@@ -60,6 +62,7 @@ function createWindow() {
   win.on('closed', () => {
     win = null;
     if (overlay) overlay.destroy();
+    if (gamelog) gamelog.stop();
     app.quit();
   });
 }
@@ -118,10 +121,12 @@ app.on('second-instance', () => {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null); // sin barra de menús: la app es una sola pantalla
   log(`arranque: Hauling SC ${app.getVersion()} · ${isPortable ? 'portable' : app.isPackaged ? 'instalada' : 'desarrollo'} · Windows ${process.getSystemVersion()}`);
-  watchBlocks();
+  setTimeout(watchBlocks, 5000); // tras el arranque: abrir las ventanas siempre tarda un poco
   createWindow();
   overlay = setupOverlay(() => win);
   overlay.start();
+  gamelog = setupGameLog(() => win);
+  gamelog.start();
   if (app.isPackaged) {
     if (isPortable) checkPortable();
     else startAutoUpdate();
