@@ -1,10 +1,11 @@
-// Publica una versión nueva de Hauling SC en el repo público de descargas (hsarri11/hauling-sc).
+// Publica una versión nueva de Hauling SC en GitHub (hsarri11/hauling-sc: código y descargas).
 //
 // Antes de ejecutarlo:
 //   1. Sube "version" en package.json (por ejemplo 1.3.0 -> 1.3.1). Las apps instaladas solo se
 //      actualizan si la versión publicada es mayor que la suya.
 //   2. Escribe las novedades en NOTAS-VERSION.md (es el texto de la página de descarga).
-//   3. Sesión iniciada en GitHub con gh (gh auth login).
+//   3. Haz commit de todo: el script sube el código y crea la versión sobre ese commit.
+//   4. Sesión iniciada en GitHub con gh (gh auth login), con la cuenta administradora.
 //
 // Uso: npm run publicar
 // Compila la web, el APK y los .exe, y sube todo a GitHub. El instalador sube también latest.yml,
@@ -38,7 +39,14 @@ if (exists) {
   console.error(`La versión ${tag} ya está publicada. Sube "version" en package.json antes de publicar.`);
   process.exit(1);
 }
+// La versión se crea sobre el commit exacto del código: hace falta tenerlo todo guardado y subido
+if (quiet('git', ['status', '--porcelain'])) {
+  console.error('Hay cambios sin guardar. Haz commit de todo antes de publicar (la versión se crea sobre ese commit).');
+  process.exit(1);
+}
 const token = quiet(GH, ['auth', 'token']);
+run('git', ['push', 'origin', 'HEAD:main']);
+const commit = quiet('git', ['rev-parse', 'HEAD']);
 console.log(`Publicando Hauling SC ${tag} en https://github.com/${REPO}`);
 
 // 1. Pruebas y web
@@ -57,7 +65,7 @@ fs.copyFileSync(path.join(ROOT, 'android/app/build/outputs/apk/debug/app-debug.a
 // 3. Crea la versión en GitHub antes de subir nada. Si la creara electron-builder, el instalador y el
 //    portable intentarían crearla a la vez y uno de los dos fallaría.
 const notes = fs.existsSync(path.join(ROOT, 'NOTAS-VERSION.md')) ? ['--notes-file', 'NOTAS-VERSION.md'] : ['--notes', ''];
-run(GH, ['release', 'create', tag, '--repo', REPO, '--title', `Hauling SC ${version}`, ...notes]);
+run(GH, ['release', 'create', tag, '--repo', REPO, '--target', commit, '--title', `Hauling SC ${version}`, ...notes]);
 
 // 4. Windows: compila y sube el instalador, el portable y latest.yml (lo que leen las apps para actualizarse)
 run('npx', ['electron-builder', '--win', '--publish', 'always'], { env: { ...process.env, GH_TOKEN: token } });

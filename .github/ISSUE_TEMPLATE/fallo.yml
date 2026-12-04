@@ -1,0 +1,33 @@
+name: Algo no funciona
+description: Avisa de un fallo de Hauling SC
+labels: [bug]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: ¿Qué ha pasado?
+      description: Qué estabas haciendo y qué esperabas que pasara.
+    validations:
+      required: true
+  - type: dropdown
+    id: donde
+    attributes:
+      label: ¿Dónde la usas?
+      options:
+        - Windows (instalada)
+        - Windows (portable)
+        - Android
+        - Navegador
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión
+      description: Aparece en ⚙ Ajustes → Datos y versión.
+      placeholder: "1.6.0"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Capturas o registro (opcional)
+      description: Arrastra aquí una captura si puedes. En Windows, el registro está en ⚙ Ajustes → «Abrir el registro de diagnóstico».
