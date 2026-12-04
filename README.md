@@ -23,7 +23,7 @@ Pon dónde estás, dónde recoges y dónde entregas: Hauling SC te da el orden m
 
 ## Descargar
 
-| | |
+| Para | Descarga |
 |---|---|
 | **Windows** | [Instalador](https://github.com/hsarri11/hauling-sc/releases/latest) — recomendado, se actualiza solo |
 | **Windows sin instalar** | [Portable](https://github.com/hsarri11/hauling-sc/releases/latest) |
